@@ -1,5 +1,5 @@
--- Onconnect schema v1.
--- Apply with `supabase db push`, or paste into the SQL editor of a Supabase project made for Onconnect.
+-- Onconverse schema v1.
+-- Apply with `supabase db push`, or paste into the SQL editor of a Supabase project made for Onconverse.
 -- Design: local-first app. Personal data syncs to `user_state` (owner only). Research data is opt-in, structured only (no chat text),
 -- insert-only for signed-in users, and readable only by accounts whose app_metadata.role = 'researcher'.
 

@@ -6,7 +6,7 @@ import { GUIDELINE_VERSION } from "./guidelines";
 
 export const PROMPT_VERSION = "adaptive-v0.9";
 export const VERSIONS = {
-  system: "onconnect-0.9.0",
+  system: "onconverse-0.9.0",
   orchestration: "orchestrator-0.6",
   prompt: PROMPT_VERSION,
   adaptationPolicy: POLICY_VERSION,

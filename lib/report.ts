@@ -61,7 +61,7 @@ export function buildReport(msgs: Msg[], profile: Profile): ReportData {
     const gap = grade != null && target != null ? Math.abs(grade - target) : null; const cfg = r.config ?? init; const before = r.configBefore ?? turns.at(-1)?.cfg ?? init;
     const hadMemory = REGISTRY.some(p => cfg[p.id] !== init[p.id]);
     turns.push({ n: turns.length + 1, id: m.id, question: lastUser, reply: r, grade, target, gap, within: gap == null ? null : gap <= 2, words: r.metrics?.words ?? null, maxWords: r.plan?.maxWords ?? null,
-      signals: r.signals ?? [], cfg, before, events: r.events ?? [], ops: r.ops ?? [], offline: (r.model ?? "onconnect-templates") === "onconnect-templates", feedback: m.feedback,
+      signals: r.signals ?? [], cfg, before, events: r.events ?? [], ops: r.ops ?? [], offline: (r.model ?? "onconverse-templates") === "onconverse-templates", feedback: m.feedback,
       compare: english ? compare(lastUser, turns.at(-1)?.reply.topicId ?? null, profile, r.plan?.level, hadMemory) : null, check: m.check ?? null, psych: r.psych ?? null, citations: r.citations ?? null, latency: r.latencyMs ?? null });
   }
   const graded = turns.filter(t => t.gap != null); const within = graded.filter(t => t.within).length;
@@ -87,7 +87,7 @@ export function buildReport(msgs: Msg[], profile: Profile): ReportData {
 
   const d: ReportData = { turns, asked: msgs.filter(m => m.role === "user").length, topics, terms, glossary: terms.filter(t => GLOSSARY[t]).map(t => [t, GLOSSARY[t]] as [string, string]),
     sources: uniq(turns.flatMap(t => t.reply.sources ?? [])), adaptations: uniq(turns.flatMap(t => t.reply.adaptations)), graded: graded.length, within, meanGap, meanWords, start, end,
-    models: uniq(turns.map(t => t.reply.model ?? "onconnect-templates")), offlineTurns: turns.filter(t => t.offline).length, regenerated, safeguards, feedback, headline: parts.join(" "), profile, insights: [],
+    models: uniq(turns.map(t => t.reply.model ?? "onconverse-templates")), offlineTurns: turns.filter(t => t.offline).length, regenerated, safeguards, feedback, headline: parts.join(" "), profile, insights: [],
     events, memoryChanges: turns.reduce((s, t) => s + t.ops.filter(o => o.op !== "accessed" && o.op !== "confirmed").length, 0), checks: { n: checksDone.length, correct: checksDone.filter(t => t.check!.correct).length },
     emotions: turns.filter(t => t.psych?.expressed || t.psych?.declined).map(t => ({ turn: t.n, type: t.psych!.declined ? "asked not to discuss feelings" : t.psych!.type ?? "", strategy: t.psych!.strategy, acknowledged: t.psych!.acknowledged })),
     citation: { answers: cits.length, factual: cits.reduce((s, t) => s + t.citations!.factual, 0), cited: cits.reduce((s, t) => s + t.citations!.citedFactual, 0), weak: cits.reduce((s, t) => s + t.citations!.weak, 0), invalid: cits.reduce((s, t) => s + t.citations!.invalid, 0) },
@@ -99,7 +99,7 @@ export function buildReport(msgs: Msg[], profile: Profile): ReportData {
 export const fmt = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 export function reportMarkdown(d: ReportData, title: string): string {
-  const L: string[] = [`# Onconnect session report`, `_${title} · generated ${new Date().toLocaleString()} · ages ${d.profile.age}, ${d.profile.detail} detail_`, "", d.headline, "",
+  const L: string[] = [`# Onconverse session report`, `_${title} · generated ${new Date().toLocaleString()} · ages ${d.profile.age}, ${d.profile.detail} detail_`, "", d.headline, "",
     ...(d.insights.length ? ["## Key findings", "", ...d.insights.map(f => `- ${f.text}`), ""] : []),
     "## Measurements", "", "| Reply | Topic | Target grade | Measured grade | Words | Signals | Reading level used | Model |", "|---|---|---|---|---|---|---|---|"];
   d.turns.forEach(t => L.push(`| ${t.n} | ${t.reply.topicId ?? "general"} | ${t.target ?? "n/a"} | ${t.grade ?? "n/a"} | ${t.words ?? "n/a"}${t.maxWords ? ` / ${t.maxWords}` : ""} | ${t.signals.map(s => SIGNAL_LABEL[s]).join("; ") || "none"} | ${label("reading_level", t.cfg.reading_level)} | ${t.reply.model ?? "templates"} |`));
@@ -197,7 +197,7 @@ export function aggregateLog(log: LogEvent[]): AllData {
   const gap = (e: LogEvent) => Math.abs(e.grade! - e.targetGrade!); const win = 5;
   const feedback: Record<string, number> = {}; sorted.forEach(e => { if (e.feedback) feedback[e.feedback] = (feedback[e.feedback] ?? 0) + 1; });
   const emo = sorted.filter(e => e.emotion); const cites = sorted.filter(e => e.citeCoverage != null);
-  return { n: sorted.length, graded: g.length, within: g.filter(e => gap(e) <= 2).length, meanGap: r1(mean(g.map(gap))), offline: sorted.filter(e => e.model === "onconnect-templates").length, first: sorted[0]?.ts ?? null, last: sorted.at(-1)?.ts ?? null,
+  return { n: sorted.length, graded: g.length, within: g.filter(e => gap(e) <= 2).length, meanGap: r1(mean(g.map(gap))), offline: sorted.filter(e => e.model === "onconverse-templates").length, first: sorted[0]?.ts ?? null, last: sorted.at(-1)?.ts ?? null,
     byAge: BANDS.map(age => { const x = g.filter(e => (e.level ?? e.age) === age); return { age, n: x.length, gap: r1(mean(x.map(gap))) ?? 0, within: x.filter(e => gap(e) <= 2).length }; }).filter(r => r.n > 0),
     adapt: tally(sorted.flatMap(e => e.adaptations ?? [])), signals: tally(sorted.flatMap(e => e.signals ?? [])), modes: tally(sorted.map(e => e.mode ?? "adaptive")), models: tally(sorted.map(e => e.model || "unknown")),
     rolling: g.map((_, i) => { const w = g.slice(Math.max(0, i - win + 1), i + 1); return { i: i + 1, rate: w.filter(e => gap(e) <= 2).length / w.length }; }),

@@ -1,12 +1,12 @@
 # Supabase setup
 
-Onconnect is local-first: it works with no backend. Supabase adds optional account sync and opt-in research sharing.
+Onconverse is local-first: it works with no backend. Supabase adds optional account sync and opt-in research sharing.
 
 ## 1. Create a project
-Make a new Supabase project just for Onconnect (do not reuse a project that holds other data). Pick a region close to your users.
+Make a new Supabase project just for Onconverse (do not reuse a project that holds other data). Pick a region close to your users.
 
 ## 2. Apply the schema
-Paste `migrations/20261124000000_onconnect_init.sql` into the SQL editor, or run `supabase link --project-ref <ref>` then `supabase db push`.
+Paste `migrations/20261124000000_onconverse_init.sql` into the SQL editor, or run `supabase link --project-ref <ref>` then `supabase db push`.
 
 It creates:
 | Table | Purpose | Who can read |

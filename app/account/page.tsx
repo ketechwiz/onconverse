@@ -18,7 +18,7 @@ import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmail, usernameOk
 import { LEVELS, PROFILES } from "@/lib/content";
 
 const ERRORS: Record<string, string> = { signin_failed: "That link did not work. It may have expired. Try again.", missing_code: "The link was incomplete. Try again.", not_configured: "Accounts are not set up on this deployment." };
-const CONSENT_VERSION = "onconnect-consent-draft-2";
+const CONSENT_VERSION = "onconverse-consent-draft-2";
 const MODE_LABEL: Record<string, string> = { child: "Patient", adult: "Adult patient", parent: "Parent or caregiver", physician: "Physician", researcher: "Research team", admin: "Administrator" };
 interface Kid { username: string; password: string; age: string }
 
@@ -128,7 +128,7 @@ function Account() {
   const requestDeletion = async () => { if (!sb || !user) return; const { error: e } = await sb.from("deletion_requests").insert({ user_id: user.id, reason: "Requested from the account page" }); setDelReq(e ? `Could not send the request: ${e.message}` : "Request sent. An administrator will delete the account."); };
   const patient = isPatient(acct.mode);
   return (<><div className="eyebrow">You</div><h1>{user ? "Your account" : "Sign in or create an account"}</h1>
-    {!user && <p>Onconnect works without an account; everything stays in this browser. An account keeps your conversations, connects you with your parent or doctor, and follows you to another device.</p>}
+    {!user && <p>Onconverse works without an account; everything stays in this browser. An account keeps your conversations, connects you with your parent or doctor, and follows you to another device.</p>}
     {!configured && <div className="card"><h2><CloudOff size={18} style={{ verticalAlign: "-3px", marginRight: 8 }} />Accounts are not connected</h2><p>This deployment has no Supabase project, so data stays on this device.</p></div>}
     {configured && ready && !user && <div className="card"><div className="tabs" role="tablist">{([["signin", "Sign in"], ["signup", "Create account"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "signin" ? <SignIn /> : <SignUp />}{err && <div className="banner" role="alert">{err}</div>}</div>}
@@ -148,7 +148,7 @@ function Account() {
       {patient && <div className="card"><h2>Research participation</h2>
         {consent?.on ? <><p>You are taking part in research as participant <code>{consent.pseudonym}</code> since {consent.at ? new Date(consent.at).toLocaleDateString() : "–"}. Researchers see your conversations and measurements under that code, never your username, ID or contact details.</p>
           <div className="row"><button className="btn alt" disabled={busy} onClick={() => setResearch(false)}>Stop taking part</button></div></>
-          : <><p>Using Onconnect does not enroll you in research. If a study you agreed to join asks you to, you can share your conversations and measurements under a code instead of your name.</p>
+          : <><p>Using Onconverse does not enroll you in research. If a study you agreed to join asks you to, you can share your conversations and measurements under a code instead of your name.</p>
             <label className="ck"><input type="checkbox" checked={ack.age} onChange={e => setAck({ ...ack, age: e.target.checked })} />I am 18 or older, or my parent or guardian has given permission and I agree to take part.</label>
             <label className="ck"><input type="checkbox" checked={ack.approved} onChange={e => setAck({ ...ack, approved: e.target.checked })} />I was invited by a study approved by a review committee (for example an IRB or science fair SRC).</label>
             <div className="row"><button className="btn" disabled={busy || !ack.age || !ack.approved} onClick={() => setResearch(true)}>Take part in research</button></div></>}</div>}

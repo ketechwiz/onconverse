@@ -100,18 +100,18 @@ function Bars({ rows, max }: { rows: [string, number, string?][]; max?: number }
 
 function Actions({ d, title, json }: { d: ReportData; title: string; json: () => void }) {
   const [copied, setCopied] = useState(false); const md = () => reportMarkdown(d, title);
-  return (<div className="actions"><button className="btn" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button><button className="btn alt" onClick={() => download("onconnect-session-report.md", md(), "text/markdown")}><Download size={15} />Markdown</button>
+  return (<div className="actions"><button className="btn" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button><button className="btn alt" onClick={() => download("onconverse-session-report.md", md(), "text/markdown")}><Download size={15} />Markdown</button>
     <button className="btn alt" onClick={json}><Download size={15} />Data (JSON)</button><button className="btn alt" onClick={async () => { try { await navigator.clipboard.writeText(md()); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {} }}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy summary"}</button></div>);
 }
 
 function Conversation({ d, title, q }: { d: ReportData; title: string; q: SessionQuant | null }) {
   const [open, setOpen] = useState<string | null>(d.turns.at(-1)?.id ?? null); const [trace, setTrace] = useState<string | null>(null); const stamp = useMemo(() => new Date().toLocaleString(), []);
-  const json = () => download("onconnect-session-report.json", JSON.stringify({ generated: new Date().toISOString(), profile: d.profile, headline: d.headline, findings: d.insights, turns: d.turns.map(t => ({ n: t.n, question: t.question, topic: t.reply.topicId, model: t.reply.model, promptVersion: t.reply.promptVersion, mode: t.reply.mode, lang: t.reply.lang,
+  const json = () => download("onconverse-session-report.json", JSON.stringify({ generated: new Date().toISOString(), profile: d.profile, headline: d.headline, findings: d.insights, turns: d.turns.map(t => ({ n: t.n, question: t.question, topic: t.reply.topicId, model: t.reply.model, promptVersion: t.reply.promptVersion, mode: t.reply.mode, lang: t.reply.lang,
     targetGrade: t.target, measuredGrade: t.grade, words: t.words, maxWords: t.maxWords, coverage: t.reply.coverage, signals: t.signals, config: t.cfg, events: t.events, memoryOps: t.ops, psych: t.psych, citations: t.citations, check: t.check, adaptations: t.reply.adaptations, safety: t.reply.safety, source: t.reply.source, checks: checks(t), trace: t.reply.trace })) }, null, 2), "application/json");
   const pct = d.graded ? Math.round((d.within / d.graded) * 100) : null; const fb = Object.entries(d.feedback);
   return (<>
     <header className="rhead"><div className="eyebrow">Session report</div><h1>{title}</h1><p className="lede">{d.headline}</p>
-      <div className="meta"><span>{stamp}</span><span>Ages {d.profile.age}, {d.profile.detail} detail</span><span>{d.models.map(m => m === "onconnect-templates" ? "built-in templates" : m).join(", ")}</span></div>
+      <div className="meta"><span>{stamp}</span><span>Ages {d.profile.age}, {d.profile.detail} detail</span><span>{d.models.map(m => m === "onconverse-templates" ? "built-in templates" : m).join(", ")}</span></div>
       <Actions d={d} title={title} json={json} />
       <nav className="toc2" aria-label="On this page">{[["#quant", "By the numbers"], ["#numbers", "Numbers"], ["#findings", "Findings"], ["#level", "Reading level"], ["#answers", "Each answer"], ["#memory", "Settings"], ["#timeline", "Timeline"], ["#sources", "Sources"], ["#algo", "Algorithm"], ["#checks", "Checks"], ["#prov", "Provenance"], ["#learn", "Learning"], ["#limits", "Limits"]].map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav></header>
 
@@ -164,7 +164,7 @@ function Conversation({ d, title, q }: { d: ReportData; title: string; q: Sessio
 
     <section id="algo" className="rsec"><h2>The algorithm, step by step</h2><p className="sub">What actually ran for each answer, with its real inputs and results. “Adapted” steps changed the answer. “Rule fired” steps are safety or validation rules that triggered.</p>
       <div className="acc">{d.turns.map(t => <div key={t.id} className={"accitem" + (trace === t.id ? " open" : "")}><button className="acch" aria-expanded={trace === t.id} onClick={() => setTrace(o => (o === t.id ? null : t.id))}>
-        <span className="tn">{t.n}</span><span className="accq">{t.question || "Reply " + t.n}</span><span className="muted">{(t.reply.trace ?? []).length} steps · {t.reply.model === "onconnect-templates" || !t.reply.model ? "templates" : t.reply.model}</span></button>{trace === t.id && <Stepper t={t} />}</div>)}</div></section>
+        <span className="tn">{t.n}</span><span className="accq">{t.question || "Reply " + t.n}</span><span className="muted">{(t.reply.trace ?? []).length} steps · {t.reply.model === "onconverse-templates" || !t.reply.model ? "templates" : t.reply.model}</span></button>{trace === t.id && <Stepper t={t} />}</div>)}</div></section>
 
     <section id="checks" className="rsec"><h2>Quality checks</h2><p className="sub">Ten automatic checks per answer. “n/a” means the check did not apply, and “noted” means a rule fired and handled the answer. Hover a cell for the detail.</p><ChecksMatrix turns={d.turns} />
       {d.safeguards.length > 0 && <><h3 className="h3">Rules that fired</h3><ul className="plain">{d.safeguards.map((s, i) => <li key={i}><b>Reply {s.turn}, {s.name.replaceAll("_", " ").toLowerCase()}.</b> {s.result}</li>)}</ul></>}
@@ -184,7 +184,7 @@ function Conversation({ d, title, q }: { d: ReportData; title: string; q: Sessio
         <li>The age-band comparison is produced by the built-in engine for the same question. It shows how wording scales, not what the AI model would have written.</li><li>Memory updates come from keyword rules, not a validated psychological model.</li>
         <li>No diagnosis was verified and no emotional or psychological assessment was made. This is general education, not advice about anyone&apos;s own care.</li></ul>
       <Link href="/method" className="textlink2">Read the full method <ArrowRight size={14} /></Link> <Link href="/eval" className="textlink2">Run the evaluation harness <ArrowRight size={14} /></Link></section>
-    <p className="printfoot">Onconnect session report · {stamp} · General education only, not advice about your own care.</p>
+    <p className="printfoot">Onconverse session report · {stamp} · General education only, not advice about your own care.</p>
   </>);
 }
 
@@ -196,7 +196,7 @@ function AllView({ a, across, sessions }: { a: AllData; across: ReturnType<typeo
   return (<>
     <header className="rhead"><div className="eyebrow">All conversations</div><h1>Across every conversation</h1>
       <p className="lede">{a.n} {a.n === 1 ? "answer" : "answers"} logged on this device{a.first ? `, from ${new Date(a.first).toLocaleDateString()} to ${new Date(a.last!).toLocaleDateString()}` : ""}.{pct != null ? ` ${pct}% of the ${a.graded} measured answers landed within two grades of their target.` : ""}</p>
-      <div className="actions"><button className="btn" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button><button className="btn alt" onClick={() => download("onconnect-all-sessions.json", JSON.stringify(a, null, 2), "application/json")}><Download size={15} />Data (JSON)</button></div></header>
+      <div className="actions"><button className="btn" onClick={() => window.print()}><Printer size={15} />Print or save as PDF</button><button className="btn alt" onClick={() => download("onconverse-all-sessions.json", JSON.stringify(a, null, 2), "application/json")}><Download size={15} />Data (JSON)</button></div></header>
     {a.offline > 0 && <div className="callout"><b>{a.offline} of {a.n} logged answers came from the template engine, not the AI model.</b> They are included here and marked in the model table below.</div>}
     <AcrossNumbers x={across} sessions={sessions} />
     <section className="rsec"><div className="nums"><div><b>{a.n}</b><span>Answers logged</span></div><div><b>{pct == null ? "n/a" : `${pct}%`}</b><span>Within 2 grades of target</span></div><div><b>{a.meanGap ?? "n/a"}</b><span>Average grade gap</span></div>
@@ -210,9 +210,9 @@ function AllView({ a, across, sessions }: { a: AllData; across: ReturnType<typeo
     <section className="rsec"><h2>What the adaptation did</h2><p className="sub">How often each adaptation was applied, and which feedback signals the readers gave.</p>
       <div className="two"><div><div className="rh">Adaptations</div><Bars rows={a.adapt.slice(0, 8).map(([k, v]) => [adaptLabel(k), v] as [string, number])} /></div>
         <div><div className="rh">Signals from readers</div>{a.signals.length ? <Bars rows={a.signals.map(([k, v]) => [SIGNAL_LABEL[k as keyof typeof SIGNAL_LABEL] ?? k, v] as [string, number])} /> : <p className="muted">No feedback signals yet.</p>}</div></div></section>
-    <section className="rsec"><h2>Sources of the answers</h2><div className="two"><div><div className="rh">Model</div><Bars rows={a.models.map(([k, v]) => [k === "onconnect-templates" ? "Built-in templates" : k, v] as [string, number])} /></div><div><div className="rh">Mode</div><Bars rows={a.modes.map(([k, v]) => [k, v] as [string, number])} /></div></div></section>
+    <section className="rsec"><h2>Sources of the answers</h2><div className="two"><div><div className="rh">Model</div><Bars rows={a.models.map(([k, v]) => [k === "onconverse-templates" ? "Built-in templates" : k, v] as [string, number])} /></div><div><div className="rh">Mode</div><Bars rows={a.modes.map(([k, v]) => [k, v] as [string, number])} /></div></div></section>
     <section className="rsec"><h2>Limits</h2><ul className="plain"><li>These are the reader&apos;s own logged answers on this device. They are a convenience sample, not a study. For evidence about the method, use the <Link href="/eval">evaluation harness</Link> and a properly designed <Link href="/protocol">protocol</Link>.</li><li>Reading grade is Flesch–Kincaid, English only, and not a clinical measure.</li></ul></section>
-    <p className="printfoot">Onconnect, all conversations · General education only, not advice about your own care.</p>
+    <p className="printfoot">Onconverse, all conversations · General education only, not advice about your own care.</p>
   </>);
 }
 
@@ -226,11 +226,11 @@ export default function ReportPage() {
   const x = useMemo(() => acrossSessions(sessions, checkins, retention), [sessions, checkins, retention]);
   if (!ready) return null;
   const tabs = (<div className="rtabs" role="tablist" aria-label="Report scope"><button role="tab" aria-selected={scope === "one"} className={scope === "one" ? "on" : ""} onClick={() => setScope("one")}>This conversation</button><button role="tab" aria-selected={scope === "all"} className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>All conversations</button></div>);
-  if (!d.turns.length && scope === "one") return (<div className="rpt">{tabs}<header className="rhead"><div className="eyebrow">Session report</div><h1>How Onconnect adapted this conversation</h1>
+  if (!d.turns.length && scope === "one") return (<div className="rpt">{tabs}<header className="rhead"><div className="eyebrow">Session report</div><h1>How Onconverse adapted this conversation</h1>
     <p className="lede">There is nothing to report yet. Ask a question, say “simpler” or “I don&apos;t get it” once, and the report will show how the reading level and memory moved.</p><div className="actions"><Link href="/chat" className="btn">Start a conversation <ArrowRight size={15} /></Link></div></header></div>);
   return (<div className="rpt">{tabs}
     {scope === "all" ? <AllView a={a} across={x} sessions={sessions} /> : <>
       {withReplies.length > 1 && <div className="rpick"><label htmlFor="conv">Conversation</label><select id="conv" value={conv?.id ?? ""} onChange={e => select(e.target.value)}>{withReplies.map(c => <option key={c.id} value={c.id}>{c.title || "New chat"} · {new Date(c.ts).toLocaleDateString()}</option>)}</select></div>}
-      <Conversation key={conv?.id} d={d} q={sessions.find(s => s.conv === conv?.id) ?? null} title={conv?.title ? `“${conv.title}”` : "How Onconnect adapted this conversation"} /></>}
+      <Conversation key={conv?.id} d={d} q={sessions.find(s => s.conv === conv?.id) ?? null} title={conv?.title ? `“${conv.title}”` : "How Onconverse adapted this conversation"} /></>}
   </div>);
 }

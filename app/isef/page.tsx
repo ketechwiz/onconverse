@@ -24,7 +24,7 @@ const BOARD: [string, string][] = [["Title and question", "What is being tested,
 export default function Isef() {
   const [runs] = useLocal<Run[]>("onc.eval", []); const [mruns] = useLocal<MemRun[]>("onc.evalmem", []); const [log] = useLog(); const [study] = useStudy();
   const paper = useMemo(() => buildPaper({ runs, mruns, log, study, stamp: new Date().toISOString() }), [runs, mruns, log, study]);
-  const S = useMemo(() => (runs.length ? summarise(runs) : null), [runs]); const modelRuns = runs.filter(r => r.model !== "onconnect-templates" && !r.err).length;
+  const S = useMemo(() => (runs.length ? summarise(runs) : null), [runs]); const modelRuns = runs.filter(r => r.model !== "onconverse-templates" && !r.err).length;
   const words = wordCount(paper.abstract);
   return (<>
     <div className="eyebrow">Research · Science fair</div><h1>Project hub</h1>

@@ -14,7 +14,7 @@ begin
   if (select count(*) from private.signup_log where at > now() - interval '1 minute') >= 30 then raise exception 'too many new accounts right now, try again in a minute'; end if;
   insert into private.signup_log default values;
   delete from private.signup_log where at < now() - interval '1 day';
-  v_email := v_user || '@users.onconnect.invalid';
+  v_email := v_user || '@users.onconverse.invalid';
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
     created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
   values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email, extensions.crypt(p_password, extensions.gen_salt('bf', 10)), now(),

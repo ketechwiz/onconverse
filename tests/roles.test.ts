@@ -18,7 +18,7 @@ describe("account modes", () => {
   });
   it("usernames and sign-in emails", () => {
     expect(usernameOk("sam_7")).toBe(true); expect(usernameOk("ab")).toBe(false); expect(usernameOk("has space")).toBe(false);
-    expect(loginEmail("Sam_7")).toBe("sam_7@users.onconnect.invalid"); expect(loginEmail("a@b.co")).toBe("a@b.co");
+    expect(loginEmail("Sam_7")).toBe("sam_7@users.onconverse.invalid"); expect(loginEmail("a@b.co")).toBe("a@b.co");
   });
 });
 

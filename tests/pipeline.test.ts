@@ -57,8 +57,8 @@ describe("pipeline with a model", () => {
 describe("pipeline fallback", () => {
   it("falls back to the template engine when the key is rejected, and says why", async () => {
     process.env.GEMINI_API_KEY = "wrong"; const r = await run({ ...base, question: "what is a biopsy" });
-    expect(r.model).toBe("onconnect-templates"); expect(r.text).toMatch(/biopsy/i); expect(r.trace.find(t => t.name === "GENERATE")!.result).toMatch(/HTTP 401/);
+    expect(r.model).toBe("onconverse-templates"); expect(r.text).toMatch(/biopsy/i); expect(r.trace.find(t => t.name === "GENERATE")!.result).toMatch(/HTTP 401/);
   });
-  it("falls back when there is no key at all", async () => { delete process.env.GEMINI_API_KEY; const r = await run({ ...base, question: "what is an mri" }); expect(r.model).toBe("onconnect-templates"); });
-  it("falls back on a server error", async () => { mock.setStatus(500); const r = await run({ ...base, question: "what is an mri" }); expect(r.model).toBe("onconnect-templates"); });
+  it("falls back when there is no key at all", async () => { delete process.env.GEMINI_API_KEY; const r = await run({ ...base, question: "what is an mri" }); expect(r.model).toBe("onconverse-templates"); });
+  it("falls back on a server error", async () => { mock.setStatus(500); const r = await run({ ...base, question: "what is an mri" }); expect(r.model).toBe("onconverse-templates"); });
 });

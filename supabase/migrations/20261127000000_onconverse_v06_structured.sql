@@ -1,4 +1,4 @@
--- Onconnect schema v0.6: structured longitudinal storage, research admin, community resources (spec 21.2–21.4, 22.1–22.2, 22.7).
+-- Onconverse schema v0.6: structured longitudinal storage, research admin, community resources (spec 21.2–21.4, 22.1–22.2, 22.7).
 -- Privileged roles live in auth app_metadata (set only by a system administrator), never in user-editable tables.
 
 -- ---------------------------------------------------------------- roles

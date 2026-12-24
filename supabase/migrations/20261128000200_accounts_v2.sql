@@ -103,7 +103,7 @@ begin
   if (select count(*) from private.signup_log where at > now() - interval '1 minute') >= 30 then raise exception 'too many new accounts right now, try again in a minute'; end if;
   insert into private.signup_log default values;
   delete from private.signup_log where at < now() - interval '1 day';
-  v_email := v_user || '@users.onconnect.invalid';
+  v_email := v_user || '@users.onconverse.invalid';
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
     created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
   values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email, extensions.crypt(p_password, extensions.gen_salt('bf', 10)), now(),
@@ -136,7 +136,7 @@ begin
       case when p_email is null then null else extensions.pgp_sym_encrypt(lower(trim(p_email)), v_key) end,
       case when p_phone is null then null else extensions.pgp_sym_encrypt(regexp_replace(p_phone, '[^0-9+]', '', 'g'), v_key) end);
   end if;
-  return json_build_object('email', lower(trim(p_username)) || '@users.onconnect.invalid', 'public_id', (select public_id from public.profiles where user_id = v_id));
+  return json_build_object('email', lower(trim(p_username)) || '@users.onconverse.invalid', 'public_id', (select public_id from public.profiles where user_id = v_id));
 end $$;
 revoke all on function public.create_account(text, text, text, text, text, text, text) from public;
 grant execute on function public.create_account(text, text, text, text, text, text, text) to anon, authenticated;

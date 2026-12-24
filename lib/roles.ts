@@ -42,10 +42,10 @@ export function parseIds(raw: string): { ids: string[]; bad: string[] } {
   return { ids, bad };
 }
 export const usernameOk = (u: string) => /^[a-z0-9_.]{3,24}$/.test(u.trim().toLowerCase());
-export const syntheticEmail = (u: string) => `${u.trim().toLowerCase()}@users.onconnect.invalid`;
+export const syntheticEmail = (u: string) => `${u.trim().toLowerCase()}@users.onconverse.invalid`;
 /** Sign-in accepts a username or, for older accounts, an email. */
 export const loginEmail = (who: string) => (who.includes("@") ? who.trim() : syntheticEmail(who));
-export const displayName = (email?: string | null, username?: string | null) => username ?? (email?.endsWith("@users.onconnect.invalid") ? email.split("@")[0] : email ?? "");
+export const displayName = (email?: string | null, username?: string | null) => username ?? (email?.endsWith("@users.onconverse.invalid") ? email.split("@")[0] : email ?? "");
 
 // ---------------------------------------------------------------- reading tracking
 /** Typical silent reading speeds (words per minute). Under 9, assignments are usually read with or to the child. */

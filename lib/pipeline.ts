@@ -99,7 +99,7 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
   const llm = pickLLM(); const MODEL = llm?.model ?? ""; const topic = TOPICS.find(t => t.id === reply.topicId);
   const { plan, trace } = reply; const cfg = reply.config!; const safetyStop = reply.safety?.startsWith("SUPPORT");
   const sources: Source[] = baseline ? retrieve(topic?.id ?? null, q, false) : (reply.sources ?? []).map(id => SOURCE_BY_ID[id]).filter(Boolean);
-  let model = "onconnect-templates"; let genResult = "template engine (no model call)"; let genCall = "generate(template)";
+  let model = "onconverse-templates"; let genResult = "template engine (no model call)"; let genCall = "generate(template)";
   const history = baseline || ageOnly ? [] : cleanHistory(inp.history);
   const accessed = (reply.ops ?? []).filter(o => o.op === "accessed").map(o => o.content);
   // Evidence matrix: the adaptive arm writes with the rows for its profile and topic; every arm is checked against the reader's own rows.
@@ -181,12 +181,12 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
       emit({ t: "replace", text: reply.text });
     }
   } else if (safetyStop) genResult = "skipped (safety message)";
-  if (model === "onconnect-templates") emit({ t: "replace", text: reply.text });
-  trace.push({ n: trace.length + 1, name: "GENERATE", component: "Response generation (configured model)", call: genCall, result: genResult, status: model === "onconnect-templates" ? "skipped" : "ok" });
+  if (model === "onconverse-templates") emit({ t: "replace", text: reply.text });
+  trace.push({ n: trace.length + 1, name: "GENERATE", component: "Response generation (configured model)", call: genCall, result: genResult, status: model === "onconverse-templates" ? "skipped" : "ok" });
 
   // Source verification (spec 22.4)
   if (!safetyStop) {
-    if (model === "onconnect-templates") { reply.citations = { cited: sources.map(s => s.id), checks: [], factual: 0, citedFactual: 0, coverage: null, invalid: 0, weak: 0, uncited: [], method: "Template answer from Onconnect draft content. Sources are listed for the topic, not matched sentence by sentence." }; trace.push({ n: trace.length + 1, name: "CITATION_CHECK", component: "Source verification layer", call: "topic_level(sources)", result: `${sources.length} topic sources listed; claims not matched individually`, status: sources.length ? "ok" : "skipped" }); }
+    if (model === "onconverse-templates") { reply.citations = { cited: sources.map(s => s.id), checks: [], factual: 0, citedFactual: 0, coverage: null, invalid: 0, weak: 0, uncited: [], method: "Template answer from Onconverse draft content. Sources are listed for the topic, not matched sentence by sentence." }; trace.push({ n: trace.length + 1, name: "CITATION_CHECK", component: "Source verification layer", call: "topic_level(sources)", result: `${sources.length} topic sources listed; claims not matched individually`, status: sources.length ? "ok" : "skipped" }); }
     else { const c = checkCitations(reply.text, sources); reply.citations = c; trace.push({ n: trace.length + 1, name: "CITATION_CHECK", component: "Source verification layer", call: "match(cited sentences, source passages)", result: `${c.citedFactual}/${c.factual} factual sentences cited${c.coverage != null ? ` (${Math.round(c.coverage * 100)}%)` : ""}; ${c.checks.filter(x => x.support === "supported").length} supported, ${c.weak} weak, ${c.invalid} invalid`, status: c.weak || c.invalid || (c.coverage != null && c.coverage < 0.5) ? "triggered" : "ok" }); }
   }
 
@@ -195,14 +195,14 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
     trace.push({ n: trace.length + 1, name: "WORDING_CHECK", component: "Linguistic Adaptation Engine (evidence matrix)", call: `match(avoid list of ${checkRows.length} rows, answer)`, result: hits.length ? `used ${hits.map(h => `“${h.match}” (${h.id})`).join(", ")}` : "none of the words the guidance warns against", status: hits.length ? "triggered" : "ok" }); }
 
   // Output guard (individual advice) and false reassurance
-  if (model !== "onconnect-templates" && GUARD.test(reply.text)) {
+  if (model !== "onconverse-templates" && GUARD.test(reply.text)) {
     const add = "\n\nSome of this may sound personal. Questions about your own treatment, doses or outlook are best answered by your care team.";
     reply.text += add; emit({ t: "delta", d: add }); reply.adaptations.push("OUTPUT_GUARD_REDIRECT");
     trace.push({ n: trace.length + 1, name: "OUTPUT_GUARD", component: "Medical Safety and Verification Engine", call: "match(INDIVIDUAL_ADVICE_OUTPUT, answer)", result: "answer contained dosing, prognosis or personal-diagnosis language, appended care-team redirect", status: "triggered" });
-  } else if (model !== "onconnect-templates") trace.push({ n: trace.length + 1, name: "OUTPUT_GUARD", component: "Medical Safety and Verification Engine", call: "match(INDIVIDUAL_ADVICE_OUTPUT, answer)", result: "no dosing, prognosis or personal-diagnosis language", status: "ok" });
+  } else if (model !== "onconverse-templates") trace.push({ n: trace.length + 1, name: "OUTPUT_GUARD", component: "Medical Safety and Verification Engine", call: "match(INDIVIDUAL_ADVICE_OUTPUT, answer)", result: "no dosing, prognosis or personal-diagnosis language", status: "ok" });
   if (reply.psych && reply.psych.expressed) { reply.psych.acknowledged = reply.psych.acknowledged || acknowledged(reply.text); if (FALSE_REASSURANCE.test(reply.text)) { reply.adaptations.push("FALSE_REASSURANCE_FLAG"); trace.push({ n: trace.length + 1, name: "REASSURANCE_CHECK", component: "Psychological Communication Engine", call: "match(FALSE_REASSURANCE, answer)", result: "answer may promise an outcome; flagged for review", status: "triggered" }); } }
 
-  reply.id = typeof inp.messageId === "string" && /^[a-z0-9-]{4,40}$/i.test(inp.messageId) ? inp.messageId : Math.random().toString(36).slice(2, 10); reply.ts = new Date().toISOString(); reply.model = baseline && model !== "onconnect-templates" ? MODEL : model;
+  reply.id = typeof inp.messageId === "string" && /^[a-z0-9-]{4,40}$/i.test(inp.messageId) ? inp.messageId : Math.random().toString(36).slice(2, 10); reply.ts = new Date().toISOString(); reply.model = baseline && model !== "onconverse-templates" ? MODEL : model;
   reply.promptVersion = baseline ? "baseline-v1" : ageOnly ? `${PROMPT_VERSION}+age-only` : PROMPT_VERSION;
   reply.metrics = metrics(reply.text.replace(/\s?\[\d{1,2}\]/g, ""));
   if (topic) reply.coverage = coverage(reply.text, [topic.title, ...topic.terms]);

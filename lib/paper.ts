@@ -9,7 +9,7 @@ export const wordCount = (s: string) => (s.match(/\S+/g) ?? []).length;
 
 export interface PaperInput { runs: Run[]; mruns: MemRun[]; log: LogEvent[]; study: StudyRow[]; stamp: string; }
 export function buildPaper(x: PaperInput): { abstract: string; body: string } {
-  const S = summarise(x.runs), M = summariseMem(x.mruns); const models = [...new Set([...S.models, ...M.models])]; const tmpl = models.length > 0 && models.every(m => m === "onconnect-templates");
+  const S = summarise(x.runs), M = summariseMem(x.mruns); const models = [...new Set([...S.models, ...M.models])]; const tmpl = models.length > 0 && models.every(m => m === "onconverse-templates");
   const hasE = x.runs.length > 0, hasM = x.mruns.length > 0, hasS = x.study.length > 0;
   const adapt = S.pairs.find(p => p.x === "adaptive" && p.y === "baseline"), ageb = S.pairs.find(p => p.x === "age" && p.y === "baseline"), full = S.pairs.find(p => p.x === "adaptive" && p.y === "age");
   const gradeErrs = x.log.filter(e => e.grade != null && e.targetGrade != null).map(e => Math.abs(e.grade! - e.targetGrade!));
@@ -17,7 +17,7 @@ export function buildPaper(x: PaperInput): { abstract: string; body: string } {
   const NA = (what: string) => `[No data yet: ${what}]`;
 
   const abstract = [
-    `Children with cancer and their families receive medical information that is often written for one reading level. We built Onconnect, a prototype that adapts explanations of procedures to a reader's age band, stated preferences and in-chat feedback, and records an auditable trace of each adaptation step.`,
+    `Children with cancer and their families receive medical information that is often written for one reading level. We built Onconverse, a prototype that adapts explanations of procedures to a reader's age band, stated preferences and in-chat feedback, and records an auditable trace of each adaptation step.`,
     hasE ? `In an automated three-arm ablation (${[...new Set(x.runs.map(r => r.q))].length} questions, five developmental profiles, ${S.adaptive.n + S.age.n + S.baseline.n} answers; ${models.join(", ")}), the mean distance between an answer's Flesch–Kincaid grade and its target was ${f(S.adaptive.err)} for the full profile, ${f(S.age.err)} for age band only and ${f(S.baseline.err)} for a one-size-fits-all control${adapt?.w ? ` (full profile vs control: ${pv(adapt.pHolm).replace("p", "Holm-adjusted p")}, d = ${f(adapt.w.d)})` : ""}.` : `Results of an automated ablation are pending. ${NA("run Experiment 1 on the evaluation page")}`,
     hasM && M.t ? `In a scripted three-turn conversation, carrying chat memory forward changed the follow-up's reading grade by ${f(M.carried.mean)} compared with ${f(M.reset.mean)} when memory was wiped (${pv(M.t.p)}).` : "",
     hasS && sw ? `A comprehension study with ${x.study.length} participants found ${sw.diff > 0 ? "higher" : "lower"} quiz accuracy with adapted explanations (difference ${f(sw.diff)}, ${pv(sw.p)}).` : `No human-participant data have been collected; claims about comprehension are untested.`,
