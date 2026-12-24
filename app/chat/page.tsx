@@ -189,7 +189,15 @@ export default function Chat() {
   const statusOf = (id: string) => memory.events.find(e => e.id === id)?.status;
   const stop = () => abort.current?.abort();
   const regen = (m: Msg) => { const u = [...msgs].reverse().find(x => x.role === "user"); if (u) send(u.text, "REGENERATE", m); };
-  const fb = (id: string, f: Msg["feedback"]) => { patchMsg(id, { feedback: f }); setLog(l => l.map(e => e.id === id ? { ...e, feedback: f ?? null } : e)); };
+  const fb = (id: string, f: Msg["feedback"]) => {
+    const current = msgs.find(m => m.id === id)?.feedback;
+    const next = current === f ? null : f;
+    patchMsg(id, { feedback: next ?? undefined });
+    setLog(l => l.map(e => e.id === id ? { ...e, feedback: next ?? null } : e));
+    record("feedback", { conversationId: active?.id ?? null, messageId: id, feedback: next });
+    if (next === "up") say("Marked as preferred.");
+    if (next === "down") say("Marked as not preferred.");
+  };
   const speak = (m: Msg) => { if (voice.speaking === m.id) return voice.stop(); bumpUsage("readAloud"); voice.speak(m.id, m.text, lang.speech); };
   const copy = (m: Msg) => { navigator.clipboard?.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1200); };
   const save = (m: Msg) => setMarks(b => b.some(x => x.id === m.id) ? b.filter(x => x.id !== m.id) : [...b, { id: m.id, title: TOPICS.find(t => t.id === m.reply?.topicId)?.title ?? "Explanation", text: m.text, ts: new Date().toISOString() }]);
@@ -293,6 +301,7 @@ export default function Chat() {
                 <button title="Read aloud" aria-label="Read aloud" onClick={() => speak(m)}>{voice.speaking === m.id ? <Square size={14} fill="currentColor" /> : <Volume2 size={16} />}</button>
                 <button title="Helpful" aria-label="Helpful" className={m.feedback === "up" ? "on" : ""} onClick={() => fb(m.id, "up")}><ThumbsUp size={16} /></button>
                 <button title="Not helpful" aria-label="Not helpful" className={m.feedback === "down" ? "on" : ""} onClick={() => fb(m.id, "down")}><ThumbsDown size={16} /></button>
+                {(m.feedback === "up" || m.feedback === "down") && <span className={"feedbackclue " + (m.feedback === "up" ? "preferred" : "notpreferred")} role="status">{m.feedback === "up" ? "Preferred response" : "Not preferred"}</span>}
                 <button title="Save" aria-label="Save" className={marks.some(b => b.id === m.id) ? "on" : ""} onClick={() => save(m)}>{marks.some(b => b.id === m.id) ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}</button>
                 {m.id === lastBot?.id && <button title="Answer again" aria-label="Regenerate" onClick={() => regen(m)}><RotateCw size={16} /></button>}
                 {researchAccess && <button title="Research panel" aria-label="Research panel" onClick={() => { setSel(m.id); setDrawer(true); }}><Info size={16} /></button>}

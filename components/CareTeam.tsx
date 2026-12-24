@@ -3,7 +3,7 @@
 // questions sent to physicians and their answers. Everything is read through row level security as the patient.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpenCheck, Check, MessageSquareReply, Send, Stethoscope } from "lucide-react";
+import { BookOpenCheck, Check, MessageSquareReply, Send, Stethoscope, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { READ_LABEL } from "@/lib/roles";
@@ -48,8 +48,10 @@ export function CareTeamCard({ young = false }: { young?: boolean }) {
       : <p className="muted">Connected: {t.docs.map(d => d.name).join(", ")}</p>}
     {t.assign.length > 0 && <><h3>{young ? "Things to read" : "Assigned to you"}</h3><ul className="plain assigns">{t.assign.map(a => <li key={a.id}><BookOpenCheck size={16} /><span><Link href={`/assignments/${a.id}`}><b>{a.title}</b></Link><span className="muted"> · {new Date(a.created_at).toLocaleDateString()}</span></span>
       <span className={"stbadge " + STATUS_CLASS[a.status]}>{a.status === "new" ? (young ? "New!" : "New") : READ_LABEL[a.status].split(" (")[0]}</span></li>)}</ul></>}
-    {answered.length > 0 && <><h3>Answers from your physician</h3>{answered.map(q => <div key={q.id} className={"qa" + (q.seen_at ? "" : " unseen")}><p className="q">{q.question}</p><p className="a"><MessageSquareReply size={14} /> {q.answer}</p>
-      <div className="muted">{q.answered_at ? new Date(q.answered_at).toLocaleDateString() : ""}{!q.seen_at && <> · <button className="linkbtn" onClick={() => markSeen(q.id)}>Mark as read</button></>}</div></div>)}</>}
+    {answered.length > 0 && <><h3>Answers from your physician</h3>{answered.map(q => <div key={q.id} className={"qa" + (q.seen_at ? "" : " unseen")}><div className="qahead"><p className="q">{q.question}</p>{q.seen_at
+      ? <span className="ack"><Check size={13} />Acknowledged</span>
+      : <button className="icon qaack" onClick={() => markSeen(q.id)} aria-label="Acknowledge this physician answer" title="Mark this answer as read and acknowledge it"><X size={16} /></button>}</div><p className="a"><MessageSquareReply size={14} /> {q.answer}</p>
+      <div className="muted">{q.answered_at ? new Date(q.answered_at).toLocaleDateString() : ""}{q.seen_at ? ` · Read and acknowledged${q.seen_at ? ` ${new Date(q.seen_at).toLocaleDateString()}` : ""}` : ""}</div></div>)}</>}
     {waiting.length > 0 && <p className="muted">{waiting.length} question{waiting.length > 1 ? "s" : ""} waiting for an answer.</p>}
     {t.docs.length > 0 && <p><Link href="/questions">{young ? "Ask your doctor something" : "Send a question to your physician"}</Link></p>}</div>);
 }

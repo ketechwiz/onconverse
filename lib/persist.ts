@@ -58,6 +58,14 @@ export async function persistRecord(sb: SupabaseClient, uid: string, body: Recor
       gap_turns: int(r.gapTurns, 0, 10000), gap_minutes: int(r.gapMinutes, 0, 10_000_000) }, { onConflict: "id" });
   }
   if (kind === "reversal" && typeof body.event === "string" && ID.test(body.event)) await sb.from("adaptation_events").update({ status: "reversed" }).eq("user_id", uid).eq("id", body.event);
+  if (kind === "feedback") {
+    const messageId = typeof body.messageId === "string" ? body.messageId.slice(0, 60) : "";
+    const feedback = body.feedback;
+    if (!MID.test(messageId) || (feedback !== null && feedback !== "up" && feedback !== "down" && feedback !== "simpler" && feedback !== "detail")) return;
+    const { data } = await sb.from("messages").select("report").eq("user_id", uid).eq("id", messageId).maybeSingle();
+    const report = data?.report && typeof data.report === "object" ? data.report as Record<string, unknown> : {};
+    await sb.from("messages").update({ report: { ...report, feedback: feedback ?? null } }).eq("user_id", uid).eq("id", messageId);
+  }
 }
 
 /** Uploads what someone did on this device before (or without) being signed in: chats, quick checks, check-ins and memory
