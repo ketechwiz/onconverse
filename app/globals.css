@@ -802,6 +802,7 @@ html[data-young] .composer .fine,html[data-young] .empty .hint{font-size:.6875re
 .heldpre .umsg>div{max-width:min(520px,85%)}
 /* account card: ID, role and what this account is for */
 .acctcard{display:flex;flex-direction:column;gap:16px;border-top:4px solid var(--c-mint)}
+.research-consent{border-top:4px solid var(--c-violet);padding-top:20px}
 .acctmain{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
 .acctcopy{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:280px;text-align:right}.acctcopy p{margin:0;font-size:var(--t1)}
 .acctwho{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}

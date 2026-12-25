@@ -3,9 +3,11 @@ import { eventLabel } from "@/lib/memory";
 import Link from "next/link";
 import { useLog, useMemory, useRatings, useStudy } from "@/lib/store";
 import { mean } from "@/lib/stats";
+import { useAccount } from "@/lib/account";
 const Bars = ({ data }: { data: [string, number][] }) => { const m = Math.max(1, ...data.map(d => d[1])); return <div>{data.map(([k, v]) => <div key={k} style={{ display: "flex", gap: 10, alignItems: "center", margin: "5px 0" }}><span className="muted" style={{ width: 210, flex: "none", fontSize: "var(--t1)", fontFamily: "ui-monospace,monospace" }}>{k}</span><div className="bar" style={{ flex: 1 }}><i style={{ width: `${(v / m) * 100}%` }} /></div><b style={{ width: 28, textAlign: "right" }}>{v}</b></div>)}</div>; };
 const count = (a: string[]) => Object.entries(a.reduce<Record<string, number>>((o, k) => (o[k] = (o[k] ?? 0) + 1, o), {})).sort((x, y) => y[1] - x[1]) as [string, number][];
 export default function Research() {
+  const acct = useAccount(); const participant = acct.signedIn && !!acct.row?.research_consent;
   const [log, , r1] = useLog(); const [mem, , r2] = useMemory(); const [study, , r3] = useStudy(); const [ratings, , r4] = useRatings();
   if (!(r1 && r2 && r3 && r4)) return null;
   const g = log.filter(e => e.grade != null); const tg = log.filter(e => e.grade != null && e.targetGrade != null);
@@ -13,8 +15,8 @@ export default function Research() {
   const byAge = ["6-8", "9-11", "12-14", "15-17"].map(a => [`ages ${a}`, +(mean(g.filter(e => e.age === a).map(e => e.grade!)) || 0).toFixed(1)] as [string, number]);
   const sig = count(log.flatMap(e => e.signals ?? [])); const ad = count(log.flatMap(e => e.adaptations)); const fb = count(log.map(e => e.feedback ?? "none").filter(x => x !== "none")); const models = count(log.map(e => e.model));
   const n = (v: number, d = 1) => Number.isFinite(v) ? v.toFixed(d) : "–";
-  return (<><div className="eyebrow">Research dashboard</div><h1>What the data says so far</h1>
-    <p className="muted" style={{ maxWidth: 680 }}>Aggregates from the audit log, chat memory, comprehension study and clinician reviews. Everything is local to this browser.</p>
+  return (<><div className="eyebrow">Research dashboard</div><h1>{participant ? "Your research dashboard" : "What the data says so far"}</h1>
+    <p className="muted" style={{ maxWidth: 680 }}>{participant ? <>Your participation can help approved researchers evaluate additional metrics using your pseudonymized conversations and measurements. These charts summarize activity stored on this device; <Link href="/account#research-participation">manage your participation</Link>.</> : "Aggregates from the audit log, chat memory, comprehension study and clinician reviews. Everything is local to this browser."}</p>
     <div className="kpi"><div><b>{log.length}</b><span>Logged replies</span></div><div><b>{n(mean(g.map(e => e.grade!)))}</b><span>Mean reading grade</span></div><div><b>{n(mae)}</b><span>Mean grade error vs target</span></div><div><b>{sig.reduce((a, b) => a + b[1], 0)}</b><span>Signals detected</span></div><div><b>{study.length}</b><span>Study responses</span></div><div><b>{ratings.length}</b><span>Clinician reviews</span></div></div>
     <div className="grid2" style={{ gridTemplateColumns: "1fr 1fr" }}>
       <div className="card"><h2>Reading grade by age profile</h2><Bars data={byAge} /><p className="muted">If adaptation works, grades should rise with age band.</p></div>

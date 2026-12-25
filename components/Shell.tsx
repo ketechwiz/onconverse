@@ -40,9 +40,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const isChat = path === "/chat"; const acct = useAccount(); const [profile, setProfile] = useProfile();
   // Signed in: the interface for the account type. Guests trying the prototype see everything unless they hide research tools.
   const navKey: Mode | "guest" = acct.signedIn ? acct.mode : "guest";
-  // Research pages are for research team accounts only. The "show research panel" setting only adds the panel in chat.
-  const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !acct.researcher && (acct.loaded || !acct.signedIn);
-  const groups = NAV[navKey];
+  const participantResearch = acct.signedIn && !!acct.row?.research_consent && !acct.researcher;
+  // Research pages are team-only, except for the local dashboard shown to consenting participants.
+  const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !acct.researcher && !(path === "/research" && participantResearch) && (acct.loaded || !acct.signedIn);
+  const groups: Group[] = participantResearch ? [["Research", [["/research", "Research dashboard", ChartLine]]], ...NAV[navKey]] : NAV[navKey];
   const young = (acct.mode === "child" || !acct.signedIn) && (profile.age === "3-5" || profile.age === "6-8");
   useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; el.dataset.age = acct.mode === "child" ? profile.age : acct.mode; if (young) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age, young]);
   // Keep the local profile's role in step with the account, so chat and pages adapt to who is signed in.
