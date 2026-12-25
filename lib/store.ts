@@ -37,7 +37,7 @@ export const useBookmarks = () => useLocal<Bookmark[]>("onc.bookmarks", []);
 
 export interface Feeling { id: string; ts: string; emoji: string; label: string; note: string; concern: string; }
 export const useFeelings = () => useLocal<Feeling[]>("onc.feelings", []);
-export interface QItem { id: string; text: string; cat: string; answered: boolean; }
+export interface QItem { id: string; text: string; cat: string; answered: boolean; archived?: boolean; }
 export const useQs = () => useLocal<QItem[]>("onc.qs", []);
 export interface StudyRow { id: string; ts: string; pid: string; condition: "adapted" | "generic"; topic: string; age: string; score: number; total: number; selfRated: number; ms: number; grade: number | null; }
 export const useStudy = () => useLocal<StudyRow[]>("onc.study", []);
