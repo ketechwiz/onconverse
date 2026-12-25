@@ -6,9 +6,28 @@ Onconverse is local-first: it works with no backend. Supabase adds optional acco
 Make a new Supabase project just for Onconverse (do not reuse a project that holds other data). Pick a region close to your users.
 
 ## 2. Apply the schema
-Paste `migrations/20261124000000_onconverse_init.sql` into the SQL editor, or run `supabase link --project-ref <ref>` then `supabase db push`.
+The app depends on the **entire migration chain**, not just the initial migration. From the repository root, install the Supabase CLI if needed, then run:
 
-It creates:
+```bash
+supabase login
+supabase link --project-ref <ref>
+supabase db push
+```
+
+This applies all pending files in `migrations/` in timestamp order, including the account and password-auth functions. Review the SQL and confirm the target project before pushing.
+
+If the initial migration was previously pasted into the SQL Editor, first mark that migration as already applied so the CLI does not try to run it a second time:
+
+```bash
+supabase migration repair --status applied 20261124000000
+supabase db push
+```
+
+If other migrations were already run manually, mark each of those versions as applied too. Alternatively, continue in the SQL Editor with only the migrations that have not yet been applied.
+
+If applying migrations through the Dashboard SQL Editor instead, run **every** `migrations/*.sql` file in timestamp order, starting with `20261124000000_onconverse_init.sql` and ending with `20261129000000_accounts_v3.sql`. Do not apply only the initial migration; it does not create the schema and RPC functions required by the current app.
+
+The initial migration creates the research tables below. Later migrations add the profiles, account and role-management tables, patient/physician records, and supporting functions used by the app:
 | Table | Purpose | Who can read |
 |---|---|---|
 | `user_state` | One row per synced browser key (profile, chats, memory...) | the owner only |
@@ -19,14 +38,25 @@ It creates:
 Every table has row level security on. Research tables are insert-only for signed-in users. `delete_my_data()` lets a user erase everything they sent.
 
 ## 3. Auth
-Authentication > URL configuration: set **Site URL** to your production URL and add `https://<your-domain>/auth/callback` and `http://localhost:3000/auth/callback` to **Redirect URLs**. Email (magic link) is the only provider the app uses.
+In **Authentication > Sign In / Providers**, make sure the **Email** provider is enabled. The app signs in with an email-and-password token grant; it does not use magic-link sign-in. The SQL account-creation functions generate an internal synthetic email for usernames and mark it confirmed, so users sign in with their username and password. Older accounts can use their email address.
+
+The password sign-in flow does not need a redirect URL. If enabling password recovery or other email links later, set **Site URL** and add the relevant callback URLs under **Authentication > URL Configuration**.
 
 ## 4. Environment variables
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon or publishable key>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 ```
-Set them in `.env.local` and in Vercel (Production and Preview). Never put the `service_role` key in the app.
+The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported. Set the values in `.env.local` and in Vercel (Production and Preview), then restart the dev server or redeploy; `NEXT_PUBLIC_*` values are embedded at build time. Use the URL and publishable/anon key from the **same** project. Never put the `service_role` key in the app.
+
+## Troubleshooting password sign-in
+
+If the browser reports `400` for `/auth/v1/token?grant_type=password`, open that request in DevTools **Network** and inspect its JSON response:
+
+- `Invalid login credentials`: check the username spelling and password, and confirm the account exists in this same Supabase project. A 400 is the normal Auth response for unknown credentials.
+- Email/password provider disabled: enable the **Email** provider as described above.
+- If account creation fails or the app reports a missing function/table, check that all migrations were applied successfully, especially `20261128000200_accounts_v2.sql` and `20261129000000_accounts_v3.sql`.
+- Confirm the deployed URL and key point to the same project. After changing deployment variables, rebuild/redeploy the app.
 
 ## 5. Make a researcher account
 Researchers see all shared rows. Grant the role from the SQL editor (it lives in `app_metadata`, which users cannot edit):
