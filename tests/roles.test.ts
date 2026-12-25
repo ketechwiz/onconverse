@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { expectedSeconds, finishLabel, formatId, loginEmail, modeFor, parseIds, readStatus, usernameOk } from "@/lib/roles";
+import { displayName, expectedSeconds, finishLabel, formatId, loginEmail, loginEmails, modeFor, parseIds, readStatus, usernameOk } from "@/lib/roles";
 import { matchChoice, spokenQuestion } from "@/lib/voice";
 import { audienceOf, cleanAttachments, cleanCare, run } from "@/lib/pipeline";
 import { DEFAULT_PROFILE } from "@/lib/engine";
@@ -18,7 +18,11 @@ describe("account modes", () => {
   });
   it("usernames and sign-in emails", () => {
     expect(usernameOk("sam_7")).toBe(true); expect(usernameOk("ab")).toBe(false); expect(usernameOk("has space")).toBe(false);
-    expect(loginEmail("Sam_7")).toBe("sam_7@users.onconverse.invalid"); expect(loginEmail("a@b.co")).toBe("a@b.co");
+    expect(loginEmail("Sam_7")).toBe("sam_7@users.onconnect.invalid");
+    expect(loginEmails("Sam_7")).toEqual(["sam_7@users.onconnect.invalid", "sam_7@users.onconverse.invalid"]);
+    expect(loginEmails("a@b.co")).toEqual(["a@b.co"]);
+    expect(displayName("sam_7@users.onconnect.invalid")).toBe("sam_7");
+    expect(displayName("sam_7@users.onconverse.invalid")).toBe("sam_7");
   });
 });
 

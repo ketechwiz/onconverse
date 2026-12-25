@@ -14,7 +14,7 @@ import { useAccount, refreshAccount } from "@/lib/account";
 import { useChat } from "@/lib/chat";
 import { ChildPairing } from "@/components/Family";
 import { MyCarers, PendingLinks } from "@/components/Links";
-import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmail, usernameOk, type AccountType } from "@/lib/roles";
+import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmails, usernameOk, type AccountType } from "@/lib/roles";
 import { LEVELS, PROFILES } from "@/lib/content";
 
 const ERRORS: Record<string, string> = { signin_failed: "That link did not work. It may have expired. Try again.", missing_code: "The link was incomplete. Try again.", not_configured: "Accounts are not set up on this deployment." };
@@ -25,8 +25,15 @@ interface Kid { username: string; password: string; age: string }
 function SignIn() {
   const sb = supabase(); const router = useRouter(); const [who, setWho] = useState(""); const [pw, setPw] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [forgot, setForgot] = useState(false);
   const go = async (e: React.FormEvent) => { e.preventDefault(); if (!sb) return; setBusy(true); setErr(null);
-    const { error } = await sb.auth.signInWithPassword({ email: loginEmail(who), password: pw }); setBusy(false);
-    if (error) setErr(/invalid/i.test(error.message) ? "That username and password don't match." : error.message); else router.push("/dashboard"); };
+    const emails = loginEmails(who); let message: string | null = null;
+    for (const [i, email] of emails.entries()) {
+      const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+      if (!error) { message = null; break; }
+      message = error.message;
+      if ((error.code !== "invalid_credentials" && !/invalid login credentials/i.test(error.message)) || i === emails.length - 1) break;
+    }
+    setBusy(false);
+    if (message) setErr(/invalid/i.test(message) ? "That username and password don't match." : message); else router.push("/dashboard"); };
   return (<form onSubmit={go}>
     <label htmlFor="who">Username</label><input id="who" type="text" autoComplete="username" autoCapitalize="none" required value={who} onChange={e => setWho(e.target.value)} placeholder="your username (or email for older accounts)" />
     <label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={e => setPw(e.target.value)} />
