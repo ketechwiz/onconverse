@@ -82,7 +82,8 @@ pre.algo{background:var(--soft);border:1px solid var(--line);border-radius:12px;
 .side{width:284px;flex:none;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px 12px;gap:8px;transition:width .2s var(--ease);z-index:20}
 .side.rail{width:72px;padding-inline:12px}
 .logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font:600 var(--t4) var(--sans);letter-spacing:-.01em}
-.mark{width:26px;height:26px;border-radius:8px;background:var(--blue);display:grid;place-items:center;flex:none}.mark i{width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg,#fff 50%,rgba(255,255,255,.4) 50%)}
+.mark{width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#376A99,#315F91);box-shadow:0 1px 2px rgba(27,49,76,.18);display:grid;place-items:center;flex:none}
+.mark i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 78% 18%,#F5FBFF 0%,#C9E8F8 48%,#A9D4F0 78%,#739BB4 100%);filter:drop-shadow(-1px 1px .6px rgba(52,94,128,.75))}
 .sidetop{display:flex;align-items:center;gap:4px;padding:4px 4px 8px}.sidetop .railbtn{margin-left:auto}.closebtn{display:none!important}
 .newchat,.searchbtn{display:flex;align-items:center;gap:12px;border:0;background:transparent;color:var(--ink);border-radius:12px;padding:8px 12px;cursor:pointer;font:500 var(--t2) var(--sans);text-align:left;transition:background .15s}.newchat:hover,.searchbtn:hover{background:var(--soft)}
 .searchbtn{color:var(--muted)}.searchbtn kbd{margin-left:auto;border-width:1px}
@@ -137,8 +138,8 @@ pre.algo{background:var(--soft);border:1px solid var(--line);border-radius:12px;
 .empty>.col760{display:flex;flex-direction:column;align-items:center}
 .empty h1{font-size:var(--t5);margin:0 0 .15em;text-align:center}
 .empty .lede{color:var(--muted);margin:0 0 28px;text-align:center}
-.bigmark{width:48px;height:48px;border-radius:12px;background:var(--blue);display:grid;place-items:center;margin:0 auto 24px}
-.bigmark::after{content:"";width:21px;height:21px;border-radius:50%;background:linear-gradient(90deg,#fff 50%,rgba(255,255,255,.4) 50%)}
+.bigmark{width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#376A99,#315F91);box-shadow:0 2px 4px rgba(27,49,76,.18);display:grid;place-items:center;margin:0 auto 24px}
+.bigmark::after{content:"";width:21px;height:21px;border-radius:50%;background:radial-gradient(circle at 78% 18%,#F5FBFF 0%,#C9E8F8 48%,#A9D4F0 78%,#739BB4 100%);filter:drop-shadow(-1.5px 1.5px .8px rgba(52,94,128,.75))}
 .empty .composer{width:100%;padding:0;background:none}.empty .composer::before{display:none}
 .sugg{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
 .sugg button{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;color:var(--ink);font:500 var(--t2) var(--sans);transition:background .15s,border-color .15s}.sugg button:hover{background:var(--soft);border-color:var(--line2)}.sugg svg{color:var(--muted);flex:none}
@@ -545,6 +546,10 @@ td.ok{color:var(--ok)}td.bad{color:var(--bad)}.warnt{color:var(--warn);font-size
 .navgrp a svg{color:var(--g,var(--muted))}.navgrp a.act{background:color-mix(in srgb,var(--g,var(--blue)) var(--tint),var(--soft))}
 .navgrp a.act svg{color:var(--g,var(--blue))}
 .pagein::before{content:"";display:block;height:4px;border-radius:4px;background:var(--accentbar);margin:-8px 0 28px;opacity:.9}
+.research-page>.eyebrow:first-child{color:var(--c-violet);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.research-page>h1{max-width:24ch}
+.research-page>h1+p{max-width:68ch;font-size:var(--t3);line-height:1.6;margin-bottom:32px}
+.research-page .rhead .eyebrow{color:var(--c-violet);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 [data-theme=bright] .eyebrow{color:var(--blue)}
 [data-theme=bright] .umsg div{background:color-mix(in srgb,var(--c-sky) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c-sky) 22%,transparent)}
 [data-theme=night] .umsg div{background:color-mix(in srgb,var(--c-sky) 14%,var(--card))}
@@ -856,3 +861,48 @@ html[data-young] .composer .fine,html[data-young] .empty .hint{font-size:.6875re
   .acctinfo{grid-template-columns:1fr}
 }
 @media(max-width:640px){.empty .hint{display:none}}
+
+/* Narrow viewports: keep page content inside the viewport without clipping useful controls. */
+@media(max-width:900px){
+  html{overflow-x:clip}
+  .pagein,.pagein *,.admmain,.admmain *,.lp,.lp *{min-width:0}
+  .pagein .grid2{grid-template-columns:minmax(0,1fr)!important}
+  .mainpane{min-width:0}
+  .pagein :where(p,li,td,th,a,code,pre){overflow-wrap:anywhere}
+  .pagein img,.pagein video,.pagein canvas,.pagein svg{max-width:100%}
+  .pagein .row>*{max-width:100%}
+  .pagein .btn{white-space:normal;text-align:center}
+  .research-page .rhead{padding-bottom:32px}
+  .research-page .rsec{padding-top:32px;margin-top:32px}
+  .lpnav{gap:8px}
+  .lpnav .logo{gap:8px;white-space:nowrap}
+  .lphero{min-height:calc(100dvh - 56px)}
+  .display{width:100%;font-size:clamp(2.75rem,15.5vw,6rem)}
+  .display span{max-width:100%;overflow-wrap:anywhere}
+  .herofoot{gap:24px}
+  .heroctas{flex-wrap:wrap}
+  .framebar>.seg{max-width:100%}
+}
+@media(max-width:640px){
+  .pagein,.pagein *,.admmain,.admmain *,.lp,.lp *{min-width:0}
+  .pagein table{max-width:100%}
+  .research-page>h1+p{font-size:var(--t3);margin-bottom:24px}
+  .research-page .card{margin-bottom:32px}
+  .research-bars-label{width:min(210px,42vw)!important;flex:0 1 min(210px,42vw)!important}
+  .lpnav{padding-inline:16px}
+  .lpnav>.grow{display:none}
+  .lpnav>a.pbtn{height:36px;padding-inline:12px}
+  .lpnav>a.pbtn.light:last-of-type{font-size:0;gap:0;padding-inline:10px}
+  .lpnav>a.pbtn.light:last-of-type::before{content:"Open";font-size:var(--t1);margin-right:6px}
+  .lpnav>a.pbtn.light:last-of-type svg{width:14px;height:14px}
+  .display{padding-top:7vh;font-size:clamp(2.65rem,15.5vw,5rem)}
+  .herofoot p{font-size:var(--t3)}
+  .lpsec{padding-top:72px}
+  .frame{margin-top:32px}
+  .framebar{align-items:stretch}
+  .framebar>.seg{width:100%;border-radius:16px}
+  .framebar .seg button{padding-inline:10px}
+  .answer,.metrics{padding:20px}
+  .framefoot{padding:14px 16px}
+  .lpfoot{gap:12px}
+}

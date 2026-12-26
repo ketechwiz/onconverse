@@ -2,7 +2,7 @@
 // Accounts: username + password (children often have no email); email or phone is optional and encrypted, for recovery.
 // At sign-up people choose patient, parent, physician or research team. Physician and research accounts wait for an
 // administrator. Every account has a unique 8-digit ID shown here.
-// Research participation is a separate, explicit step for patients, stored server-side, and can be withdrawn.
+// Research participation is an explicit patient opt-in, stored server-side and can be withdrawn.
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,8 +47,12 @@ function SignUp() {
   const sb = supabase(); const router = useRouter();
   const [type, setType] = useState<AccountType | null>(null); const [age, setAge] = useState<string>("9-12");
   const [u, setU] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [contact, setContact] = useState(false); const [email, setEmail] = useState(""); const [phone, setPhone] = useState("");
-  const [note, setNote] = useState(""); const [kids, setKids] = useState<Kid[]>([]); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ id: string; kids: { username: string; id: string }[] } | null>(null);
+  const [note, setNote] = useState(""); const [kids, setKids] = useState<Kid[]>([]); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ id: string; kids: { username: string; id: string }[]; research: boolean } | null>(null);
+  const [researchAck, setResearchAck] = useState({ age: false, approved: false });
   const patientType: AccountType = age === "adult" ? "adult" : "child";
+  const canConsentAtSignup = type === "child" && (age === "adult" || age === "13-15" || age === "16-18");
+  const researchAtSignup = canConsentAtSignup && researchAck.age && researchAck.approved;
+  useEffect(() => { if (!canConsentAtSignup) setResearchAck({ age: false, approved: false }); }, [canConsentAtSignup]);
   const kidsOk = kids.every(k => usernameOk(k.username) && k.password.length >= 8 && k.username.toLowerCase() !== u.toLowerCase());
   const ok = type && usernameOk(u) && pw.length >= 8 && pw === pw2 && kidsOk && (!contact || email.includes("@") || phone.replace(/\D/g, "").length >= 7);
   const submit = async (e: React.FormEvent) => {
@@ -56,13 +60,21 @@ function SignUp() {
     const t = type === "child" ? patientType : type;
     const { data, error } = await sb.rpc("create_account", { p_username: u.trim().toLowerCase(), p_password: pw, p_type: t, p_age: type === "child" ? age : null, p_email: contact && email.trim() ? email.trim() : null, p_phone: contact && phone.trim() ? phone.trim() : null, p_note: note.trim() || null });
     if (error) { setBusy(false); setErr(error.message.replace(/^.*?:\s/, "")); return; }
-    const { error: e2 } = await sb.auth.signInWithPassword({ email: (data as { email: string }).email, password: pw });
+    const { data: authData, error: e2 } = await sb.auth.signInWithPassword({ email: (data as { email: string }).email, password: pw });
     if (e2) { setBusy(false); setErr(`Account created, but signing in failed: ${e2.message}`); return; }
+    if (researchAtSignup) {
+      const at = new Date().toISOString();
+      const { error: consentError } = await sb.from("profiles").upsert({ user_id: authData.user.id, research_consent: true, consent_at: at, consent_version: CONSENT_VERSION, updated_at: at }, { onConflict: "user_id" });
+      if (consentError) { setBusy(false); setErr(`Your account was created, but research participation could not be activated: ${consentError.message}. You can try again from your Account page.`); return; }
+      try { localStorage.setItem(SHARE_KEY, "1"); } catch { /* storage blocked */ }
+      void shareHistory();
+    }
     const made: { username: string; id: string }[] = [];
     for (const k of kids) { const { data: d, error: ek } = await sb.rpc("create_child_account", { p_username: k.username.trim().toLowerCase(), p_password: k.password, p_age: k.age }); if (ek) { setErr(`Could not create ${k.username}: ${ek.message}`); } else made.push({ username: k.username, id: (d as { public_id: string }).public_id }); }
-    setBusy(false); refreshAccount(); setDone({ id: (data as { public_id: string }).public_id, kids: made });
+    setBusy(false); refreshAccount(); setDone({ id: (data as { public_id: string }).public_id, kids: made, research: researchAtSignup });
   };
   if (done) return (<div><h2><BadgeCheck size={20} /> You&apos;re all set</h2><p>Your ID is <b className="bigid">{formatId(done.id)}</b>. You can always find it in the menu.</p>
+    {done.research && <div className="callout good"><b>Research participation is on.</b> You can withdraw at any time from your Account page.</div>}
     {done.kids.length > 0 && <><p>Your children&apos;s accounts are ready and connected to you. They sign in with their own username and password:</p><ul>{done.kids.map(k => <li key={k.id}><b>{k.username}</b> · ID {formatId(k.id)}</li>)}</ul><p className="muted">When they first sign in, they&apos;re told that you can see their chats (under 13) or their progress (13 and older).</p></>}
     {type === "researcher" && <div className="callout"><Clock size={15} /> An administrator needs to approve your research team account. Until then you can use the informational chat.</div>}
     {type === "physician" && <div className="callout">You can start straight away. You only see a patient&apos;s information after they (or their parent) accept your request.</div>}
@@ -73,7 +85,11 @@ function SignUp() {
     {type === "child" && <><label>How old are you?</label><div className="chips">{[...LEVELS, "adult"].map(a => <button type="button" key={a} className={"chip" + (age === a ? " on" : "")} aria-pressed={age === a} onClick={() => setAge(a)}>{a === "adult" ? "18 or older" : a} {a !== "adult" && <span className="muted">{PROFILES[a as keyof typeof PROFILES]}</span>}</button>)}</div>
       {age !== "adult" && <p className="muted">Under 13? It&apos;s best if a parent makes your account with you (choose “Parent or caregiver” and add yourself as a child).</p>}</>}
     {type && <>
-      {type === "child" && <div className="callout"><b>Optional research participation</b><p>You can decide later on your Account page whether to join a review-approved study. If you do, your pseudonymized conversations and measurements can help researchers evaluate additional metrics, such as reading-level fit and adaptation patterns. Creating an account does not enroll you.</p><Link href="/privacy">Read about privacy and research data</Link></div>}
+      {type === "child" && <div className="callout"><b>Optional research participation</b><p>Opting in shares pseudonymized measurements, not chat text. Participation is optional and can be stopped later from your Account page. Read about <Link href="/privacy">privacy and research data</Link>.</p>
+        {canConsentAtSignup ? <>
+          <label className="ck"><input type="checkbox" checked={researchAck.age} onChange={e => setResearchAck({ ...researchAck, age: e.target.checked })} />I am 18 or older, or my parent or guardian has given permission and I agree to take part.</label>
+          <label className="ck"><input type="checkbox" checked={researchAck.approved} onChange={e => setResearchAck({ ...researchAck, approved: e.target.checked })} />I was invited by a study approved by a review committee (for example an IRB or science fair SRC).</label>
+        </> : <p className="muted">For children under 13, a parent must be connected first. You can opt in together from the Account page.</p>}</div>}
       <label htmlFor="u">Choose a username</label><input id="u" type="text" autoCapitalize="none" autoComplete="username" value={u} onChange={e => setU(e.target.value.toLowerCase())} placeholder="letters, numbers, dots or underscores" maxLength={24} />
       <p className="muted">{u && !usernameOk(u) ? "3 to 24 characters: letters, numbers, dots or underscores." : "Don't use your real name. Usernames are private to you and the people you connect with."}</p>
       <label htmlFor="p1">Password <span className="muted">(at least 8 characters)</span></label><input id="p1" type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} />
