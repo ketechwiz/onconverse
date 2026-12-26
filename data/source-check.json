@@ -1,5 +1,5 @@
 {
-  "checked": "2026-11-27",
+  "checked": "2026-12-26",
   "results": [
     {
       "id": "medline-biopsy",
@@ -12,7 +12,7 @@
       "id": "kh-biopsy",
       "url": "https://kidshealth.org/en/parents/biopsy.html",
       "status": 200,
-      "finalUrl": "https://kidshealth.org/en/parents/biopsy.html",
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/biopsy.html",
       "title": "Biopsies | Nemours KidsHealth"
     },
     {
@@ -27,7 +27,7 @@
       "url": "https://medlineplus.gov/ctscans.html",
       "status": 200,
       "finalUrl": "https://medlineplus.gov/ctscans.html",
-      "title": "CT Scans: MedlinePlus"
+      "title": "CT Scans | CAT Scans | Computed Tomography | MedlinePlus"
     },
     {
       "id": "nibib-ct",
@@ -54,7 +54,7 @@
       "id": "kh-mri",
       "url": "https://kidshealth.org/en/parents/mri.html",
       "status": 200,
-      "finalUrl": "https://kidshealth.org/en/parents/mri.html",
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/mri.html",
       "title": "Magnetic Resonance Imaging (MRI) | Nemours KidsHealth"
     },
     {
@@ -96,7 +96,7 @@
       "id": "kh-ports",
       "url": "https://kidshealth.org/en/parents/implanted-ports.html",
       "status": 200,
-      "finalUrl": "https://kidshealth.org/en/parents/implanted-ports.html",
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/implanted-ports.html",
       "title": "Implanted Ports | Nemours KidsHealth"
     },
     {
@@ -131,7 +131,7 @@
       "id": "kh-anesthesia",
       "url": "https://kidshealth.org/en/parents/anesthesia-basics.html",
       "status": 200,
-      "finalUrl": "https://kidshealth.org/en/parents/anesthesia-basics.html",
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/anesthesia-basics.html",
       "title": "Types of Anesthesia | Nemours KidsHealth"
     },
     {
@@ -145,7 +145,7 @@
       "id": "kh-cancer",
       "url": "https://kidshealth.org/en/parents/cancer.html",
       "status": 200,
-      "finalUrl": "https://kidshealth.org/en/parents/cancer.html",
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/cancer.html",
       "title": "Childhood Cancer | Nemours KidsHealth"
     },
     {
@@ -175,6 +175,153 @@
       "status": 200,
       "finalUrl": "https://www.sirweb.org/patients/",
       "title": "Interventional radiology for patients | Society of Interventional Radiology"
+    },
+    {
+      "id": "medline-csf",
+      "url": "https://medlineplus.gov/ency/article/003428.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/article/003428.htm",
+      "title": "Cerebrospinal fluid (CSF) collection: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "medline-bmtests",
+      "url": "https://medlineplus.gov/lab-tests/bone-marrow-tests/",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/lab-tests/bone-marrow-tests/",
+      "title": "Bone Marrow Tests: MedlinePlus Medical Test"
+    },
+    {
+      "id": "medline-bmasp",
+      "url": "https://medlineplus.gov/ency/article/003658.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/article/003658.htm",
+      "title": "Bone marrow aspiration: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "medline-pet",
+      "url": "https://medlineplus.gov/ency/article/003827.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/article/003827.htm",
+      "title": "PET scan: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "medline-xray",
+      "url": "https://medlineplus.gov/xrays.html",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/xrays.html",
+      "title": "X-Rays: MedlinePlus"
+    },
+    {
+      "id": "medline-bonescan",
+      "url": "https://medlineplus.gov/ency/article/003833.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/article/003833.htm",
+      "title": "Bone scan: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "medline-echo",
+      "url": "https://medlineplus.gov/ency/article/003869.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/article/003869.htm",
+      "title": "Echocardiogram: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "kh-echo",
+      "url": "https://kidshealth.org/en/parents/echo.html",
+      "status": 200,
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/echo.html",
+      "title": "Echocardiogram"
+    },
+    {
+      "id": "kh-hearing",
+      "url": "https://kidshealth.org/en/parents/hear.html",
+      "status": 200,
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/hear.html",
+      "title": "Hearing Tests | Nemours KidsHealth"
+    },
+    {
+      "id": "nci-late",
+      "url": "https://www.cancer.gov/types/childhood-cancers/late-effects-pdq",
+      "status": 200,
+      "finalUrl": "https://www.cancer.gov/types/childhood-cancers/late-effects-pdq",
+      "title": "Late Effects of Treatment for Childhood Cancer - NCI"
+    },
+    {
+      "id": "medline-picc",
+      "url": "https://medlineplus.gov/ency/patientinstructions/000462.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/patientinstructions/000462.htm",
+      "title": "Peripherally inserted central catheter - dressing change: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "medline-port",
+      "url": "https://medlineplus.gov/ency/patientinstructions/000491.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/patientinstructions/000491.htm",
+      "title": "Central venous catheters - ports: MedlinePlus Medical Encyclopedia"
+    },
+    {
+      "id": "nci-chemo",
+      "url": "https://www.cancer.gov/about-cancer/treatment/types/chemotherapy",
+      "status": 200,
+      "finalUrl": "https://www.cancer.gov/about-cancer/treatment/types/chemotherapy",
+      "title": "Chemotherapy to Treat Cancer - NCI"
+    },
+    {
+      "id": "kh-chemo",
+      "url": "https://kidshealth.org/en/parents/chemotherapy.html",
+      "status": 200,
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/chemotherapy.html",
+      "title": "Chemotherapy | Nemours KidsHealth"
+    },
+    {
+      "id": "nci-radiation",
+      "url": "https://www.cancer.gov/about-cancer/treatment/types/radiation-therapy",
+      "status": 200,
+      "finalUrl": "https://www.cancer.gov/about-cancer/treatment/types/radiation-therapy",
+      "title": "Radiation Therapy for Cancer - NCI"
+    },
+    {
+      "id": "kh-radiation",
+      "url": "https://kidshealth.org/en/parents/radiation.html",
+      "status": 200,
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/radiation.html",
+      "title": "Cancer Treatment: Radiation Therapy"
+    },
+    {
+      "id": "kh-anesthesia",
+      "url": "https://kidshealth.org/en/parents/anesthesia-basics.html",
+      "status": 200,
+      "finalUrl": "https://www.nemours.org/kidshealth/parents/articles/anesthesia-basics.html",
+      "title": "Types of Anesthesia | Nemours KidsHealth"
+    },
+    {
+      "id": "medline-anesthesia",
+      "url": "https://medlineplus.gov/anesthesia.html",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/anesthesia.html",
+      "title": "Anesthesia: MedlinePlus"
+    },
+    {
+      "id": "medline-transfusion",
+      "url": "https://medlineplus.gov/bloodtransfusionanddonation.html",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/bloodtransfusionanddonation.html",
+      "title": "Blood Transfusion | Blood Donation | MedlinePlus"
+    },
+    {
+      "id": "nci-sct",
+      "url": "https://www.cancer.gov/about-cancer/treatment/types/stem-cell-transplant",
+      "status": 200,
+      "finalUrl": "https://www.cancer.gov/about-cancer/treatment/types/stem-cell-transplant",
+      "title": "Stem Cell and Bone Marrow Transplants for Cancer - NCI"
+    },
+    {
+      "id": "medline-ng",
+      "url": "https://medlineplus.gov/ency/patientinstructions/000182.htm",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/ency/patientinstructions/000182.htm",
+      "title": "Nasogastric feeding tube : MedlinePlus Medical Encyclopedia"
     }
   ]
 }

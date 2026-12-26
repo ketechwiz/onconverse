@@ -90,7 +90,7 @@ export function Questions({ p, canAnswer, onAnswered }: { p: Patient; canAnswer:
   const resolve = async (id: string) => { const { error } = await supabase()!.rpc("resolve_care_question", { p_id: id }); if (error) setErr(error.message); else onAnswered?.(); };
   return (<div className="card"><h2>Questions from {p.username ?? "the patient"}</h2>
     {!p.questions.length ? <p className="muted">No questions yet.</p> : p.questions.map(q => <div key={q.id} className="qa"><p className="q">{q.question} <span className="muted">· {new Date(q.created_at).toLocaleDateString()}</span></p>
-      {q.answer ? <p className="a"><Check size={14} /> {q.answer}</p> : canAnswer ? <><textarea rows={2} value={txt[q.id] ?? ""} onChange={e => setTxt(t => ({ ...t, [q.id]: e.target.value }))} placeholder="Your answer (shows on their dashboard)" aria-label="Answer" />
+      {q.answer ? <><p className="a"><Check size={14} /> {q.answer}</p>{q.seen_at && <span className="ack"><CheckCheck size={13} />Patient acknowledged {new Date(q.seen_at).toLocaleDateString()}</span>}</> : canAnswer ? <><textarea rows={2} value={txt[q.id] ?? ""} onChange={e => setTxt(t => ({ ...t, [q.id]: e.target.value }))} placeholder="Your answer (shows on their dashboard)" aria-label="Answer" />
         <div className="row"><button className="btn sm" disabled={!(txt[q.id] ?? "").trim()} onClick={() => answer(q.id)}>Send answer</button>
           <button className="btn alt sm" onClick={() => resolve(q.id)} title="For questions you talked about in person. The patient and parent see “Marked as resolved” with today's date."><CheckCheck size={13} />Mark as resolved</button></div></> : <p className="muted">Waiting for the physician.</p>}</div>)}
     {err && <p className="banner">{err}</p>}</div>);

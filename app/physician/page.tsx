@@ -22,14 +22,15 @@ export default function PhysicianHome() {
   if (!acct.physician) return <><div className="eyebrow">Physician</div><h1>Setting up your physician account</h1><div className="callout"><Clock size={15} /> Your account is being set up. Sign out and back in to load the physician tools.</div><p><Link href="/chat">Open the information chat</Link></p></>;
   const shown = rows.filter(r => !filter || (r.p.username ?? "").includes(filter.toLowerCase()) || (r.p.publicId ?? "").includes(filter.replace(/\D/g, "")));
   const openQs = rows.reduce((n, r) => n + r.p.questions.filter(q => !q.answer).length, 0);
+  const acknowledgedQs = rows.reduce((n, r) => n + r.p.questions.filter(q => q.answer && q.seen_at).length, 0);
   const sendBulk = async () => { const sb = supabase(); if (!sb || !acct.user || !sel.length || !bulk.title.trim() || !bulk.body.trim()) return; const words = bulk.body.trim().split(/\s+/).length;
     const { error } = await sb.from("assignments").insert(sel.map(id => ({ patient_id: id, author_id: acct.user!.id, title: bulk.title.trim(), body: bulk.body.trim(), topic_id: bulk.topic || null, words })));
     setMsg(error ? error.message : `Sent to ${sel.length} patient${sel.length > 1 ? "s" : ""}.`); if (!error) { setBulk({ title: "", body: "", topic: "" }); setSel([]); setTick(t => t + 1); } };
   return (<><div className="eyebrow">Physician</div><h1>My patients</h1>
     <p className="muted">Your physician ID is <b>{formatId(acct.publicId)}</b>. Patients can enter it to ask you to connect; you accept below.</p>
     <PendingLinks key={tick} />
-    <div className="kpi"><div><b>{rows.length}</b><span>Patients</span></div><div><b>{rows.filter(r => r.f.some(f => f.level === "high")).length}</b><span>Need attention</span></div><div><b>{openQs}</b><span>Unanswered questions</span></div><div><b>{rows.reduce((n, r) => n + r.p.assignments.filter(a => a.status === "skimmed").length, 0)}</b><span>Readings skimmed</span></div></div>
-    {openQs > 0 && <p><Link href="/physician/questions"><CircleHelp size={14} /> Answer {openQs} question{openQs > 1 ? "s" : ""}</Link></p>}
+    <div className="kpi"><div><b>{rows.length}</b><span>Patients</span></div><div><b>{rows.filter(r => r.f.some(f => f.level === "high")).length}</b><span>Need attention</span></div><div><b>{openQs}</b><span>Unanswered questions</span></div><div><b>{acknowledgedQs}</b><span>Acknowledged replies</span></div><div><b>{rows.reduce((n, r) => n + r.p.assignments.filter(a => a.status === "skimmed").length, 0)}</b><span>Readings skimmed</span></div></div>
+    {(openQs > 0 || acknowledgedQs > 0) && <p><Link href="/physician/questions"><CircleHelp size={14} /> {openQs ? `Answer ${openQs} question${openQs > 1 ? "s" : ""}` : `See ${acknowledgedQs} acknowledged repl${acknowledgedQs === 1 ? "y" : "ies"}`}</Link></p>}
     <div className="card"><h2>Add patients</h2><AddById kind="physician" onDone={() => setTick(t => t + 1)} /><Outgoing refresh={tick} /></div>
     <div className="card"><div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}><h2 style={{ margin: 0 }}><Users size={18} /> Patients</h2><input type="search" placeholder="Filter by username or ID" value={filter} onChange={e => setFilter(e.target.value)} style={{ maxWidth: 240 }} /></div>
       {pts === null ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No patients yet. Add them by ID above; each patient (or their parent) accepts the request.</p> :
