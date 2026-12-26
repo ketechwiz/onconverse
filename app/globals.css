@@ -103,6 +103,8 @@ pre.algo{background:var(--soft);border:1px solid var(--line);border-radius:12px;
 .app.chatmode .side{background:var(--bg)}
 .mainpane{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg)}
 .topbar{display:none;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card);}
+.save-notice{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:color-mix(in srgb,var(--blue) 8%,var(--card));border-bottom:1px solid color-mix(in srgb,var(--blue) 18%,var(--line));color:var(--ink);font-size:var(--t2);text-align:center}
+.save-notice span{max-width:75ch}
 .page{flex:1;overflow:auto;padding:40px 36px 56px}.pagein{max-width:1000px;margin:0 auto}
 @keyframes rise{from{opacity:0}}
 .pagein>.eyebrow:first-child+h1{margin-top:0}.pagein>h1{font-size:var(--t5);margin-bottom:.3em}.pagein>h1+p{color:var(--muted);max-width:66ch;margin:0 0 1.6em}

@@ -104,6 +104,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     {side && <div className="scrim" onClick={() => setSide(false)} />}
     <div className="mainpane" id="main" tabIndex={-1}>
       <div className="topbar"><button className="ib" onClick={() => setSide(true)} aria-label="Open menu"><Menu size={18} /></button><Link href="/" className="logo"><span className="mark"><i /></span>Onconverse</Link><span className="grow" />{!isChat && <LangSelect />}<button className="ib" onClick={startChat} aria-label="New chat"><Plus size={18} /></button></div>
+      {!acct.signedIn && acct.loaded && <aside className="save-notice" role="note">
+        <span><b>Not saved to an account.</b> {acct.configured
+          ? "Your chats and profile stay in this browser. Create an account to sync them across devices."
+          : "Your chats and profile stay in this browser; accounts are not enabled here."}</span>
+        {acct.configured && <Link className="btn alt sm" href="/account?new=1">Create account</Link>}
+      </aside>}
       {isChat ? children : <div className="page"><div className="pagetop"><LangSelect /></div><div className={"pagein" + (researchPage ? " research-page" : "")}>{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconverse is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
     </div>
     {pal && <div className="overlay" onClick={() => setPal(false)}><div className="pal" role="dialog" aria-label="Jump to" onClick={e => e.stopPropagation()}>
