@@ -92,3 +92,5 @@ revoke all on function public.minor_access_status(uuid) from public, anon;
 revoke all on function public.acknowledge_minor_access(uuid) from public, anon;
 grant execute on function public.minor_access_status(uuid) to authenticated;
 grant execute on function public.acknowledge_minor_access(uuid) to authenticated;
+
+notify pgrst, 'reload schema';

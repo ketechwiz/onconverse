@@ -57,7 +57,7 @@ If the browser reports `400` for `/auth/v1/token?grant_type=password`, open that
 - Email/password provider disabled: enable the **Email** provider as described above.
 - If account creation fails or the app reports a missing function/table, check that all migrations were applied successfully, especially `20261128000200_accounts_v2.sql` and `20261129000000_accounts_v3.sql`.
 - Confirm the deployed URL and key point to the same project. After changing deployment variables, rebuild/redeploy the app.
-- Apply `20261228000000_minor_platform_consent.sql` before deploying the guardian-consent gate. Signed-in child accounts fail closed if the consent-status function is unavailable.
+- Apply `20261228000000_minor_platform_consent.sql` before deploying the guardian-consent gate. If the app reports `Could not find the function public.minor_access_status(p_patient) in the schema cache`, apply pending migrations with `supabase db push`. If that migration is already marked applied, run `NOTIFY pgrst, 'reload schema';` in the Supabase SQL Editor to refresh the API schema cache. Signed-in child accounts fail closed if the consent-status function is unavailable.
 
 ## 5. Make a researcher account
 Researchers see all shared rows. Grant the role from the SQL editor (it lives in `app_metadata`, which users cannot edit):
