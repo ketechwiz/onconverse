@@ -14,6 +14,8 @@ import { useAccount, refreshAccount } from "@/lib/account";
 import { useChat } from "@/lib/chat";
 import { ChildPairing } from "@/components/Family";
 import { MyCarers, PendingLinks } from "@/components/Links";
+import { MinorAccessChecklist } from "@/components/MinorAccess";
+import { useMinorAccess } from "@/lib/minor-access";
 import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmails, usernameOk, type AccountType } from "@/lib/roles";
 import { LEVELS, PROFILES } from "@/lib/content";
 
@@ -137,6 +139,73 @@ function ChooseType() {
     <button className="btn" disabled={busy} onClick={async () => { if (!sb) return; setBusy(true); await sb.rpc("choose_account_type", { p_type: t, p_age: t === "child" ? age : null }); setBusy(false); refreshAccount(); }}>Save</button></div>);
 }
 
+function ChildProfileConsent() {
+  const access = useMinorAccess();
+  return <div className="card" id="platform-consent"><div className="eyebrow">Profile · platform access</div><h2>Parent permission and your agreement</h2>
+    <p className="muted">Complete this checklist with your parent or guardian to use Onconverse.</p>
+    <MinorAccessChecklist side="child" status={access.status} error={access.error} loading={access.loading} refresh={access.refresh} />
+  </div>;
+}
+
+interface ConnectedChild { id: string; username: string | null; publicId: string | null }
+
+function ConnectedChildConsent({ child }: { child: ConnectedChild }) {
+  const access = useMinorAccess(child.id);
+  if (!access.loading && !access.error && !access.status?.required) return null;
+  return <div className="profile-consent-child">
+    <h3>{child.username ?? `Patient ${formatId(child.publicId)}`}</h3>
+    <MinorAccessChecklist side="guardian" patientId={child.id} status={access.status} error={access.error} loading={access.loading} refresh={access.refresh} />
+  </div>;
+}
+
+function ParentProfileConsent() {
+  const { user } = useSync();
+  const [children, setChildren] = useState<ConnectedChild[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!user) { setChildren([]); setLoading(false); return; }
+      const sb = supabase();
+      if (!sb) { setError("Accounts are not available."); setLoading(false); return; }
+      setLoading(true); setError(null);
+      const { data: links, error: linksError } = await sb.from("family_links").select("child_id").eq("parent_id", user.id);
+      if (linksError) {
+        if (!cancelled) { setError(linksError.message); setLoading(false); }
+        return;
+      }
+      const ids = [...new Set((links ?? []).map(link => link.child_id))];
+      if (!ids.length) {
+        if (!cancelled) { setChildren([]); setLoading(false); }
+        return;
+      }
+      const { data: profiles, error: profilesError } = await sb.from("profiles")
+        .select("user_id,username,public_id,account_type").in("user_id", ids);
+      if (profilesError) {
+        if (!cancelled) { setError(profilesError.message); setLoading(false); }
+        return;
+      }
+      if (!cancelled) {
+        setChildren((profiles ?? []).filter(profile => profile.account_type === "child")
+          .map(profile => ({ id: profile.user_id, username: profile.username, publicId: profile.public_id })));
+        setLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  if (!loading && !error && children.length === 0) return null;
+  return <div className="card" id="platform-consent"><div className="eyebrow">Profile · platform access</div><h2>Child access consent</h2>
+    {loading ? <p className="muted">Checking connected children…</p>
+      : error ? <p className="banner" role="alert">Could not load connected children: {error}</p>
+        : <>{children.map(child => <ConnectedChildConsent key={child.id} child={child} />)}
+          {children.length === 0 && <p className="muted">No connected child accounts need this checklist right now.</p>}</>}
+  </div>;
+}
+
 function Account() {
   const { configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready } = useSync(); const q = useSearchParams(); const acct = useAccount(); const chat = useChat();
   const [tab, setTab] = useState<"signin" | "signup">(q.get("new") ? "signup" : "signin");
@@ -163,6 +232,8 @@ function Account() {
       <IdCard />
       {acct.loaded && !acct.accountType && <ChooseType />}
       <PendingLinks />
+      {acct.mode === "child" && <ChildProfileConsent />}
+      {acct.mode === "parent" && <ParentProfileConsent />}
       <div className="card"><h2>Signed in</h2>
         <p className="muted">{status === "syncing" ? "Saving…" : status === "error" ? "Sync problem" : "Saved and up to date"} · last sync {lastSync ? new Date(lastSync).toLocaleString() : "never"}</p>{(error || err) && <div className="banner" role="alert">{error ?? err}</div>}
         <div className="row"><button className="btn alt" onClick={syncNow} disabled={status === "syncing"}><RefreshCw size={15} />Sync now</button>{patient && <Link className="btn alt" href="/history">Conversation history</Link>}<button className="btn alt" onClick={signOut}><LogOut size={15} />Sign out</button></div></div>

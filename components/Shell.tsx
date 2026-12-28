@@ -67,7 +67,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [acct.signedIn, acct.loaded, acct.mode, acct.row, profile.role, profile.age, profile.updatedAt, setProfile]);
   useEffect(() => { try { setTheme(readTheme()); setSize(Number(localStorage.getItem("onc.size")) || 100); setRail(localStorage.getItem("onc.rail") === "1"); } catch {} }, []);
   useEffect(() => {
-    const apply = () => { document.documentElement.dataset.theme = path === "/" || path === "/info" || path.startsWith("/admin") ? "night" : resolveTheme(theme); }; apply();
+    const apply = () => { document.documentElement.dataset.theme = path === "/" ? "bright" : path === "/info" || path.startsWith("/admin") ? "night" : resolveTheme(theme); }; apply();
     const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", apply); return () => mq.removeEventListener("change", apply); }, [theme, path]);
   useEffect(() => { document.documentElement.style.fontSize = `${size}%`; try { localStorage.setItem("onc.size", String(size)); localStorage.setItem("onc.rail", rail ? "1" : "0"); } catch {} }, [size, rail]);
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal(o => !o); } if (e.key === "Escape") { setPal(false); setSide(false); } };

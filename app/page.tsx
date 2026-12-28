@@ -24,7 +24,7 @@ export default function Home() {
       <Link href="/info" className="pbtn dark">About Onconverse <ArrowUpRight size={15} /></Link>
     </header>
     <section className="entry-hero">
-      <Starfield />
+      <Starfield tone="bright" />
       <div className="entry-copy">
         <div className="eyebrow">A place to understand your care</div>
         <h1 className="display"><span>Clear answers,</span><span>at your pace.</span></h1>

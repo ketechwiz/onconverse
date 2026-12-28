@@ -3,13 +3,15 @@ import { useEffect, useRef } from "react";
 
 // A quiet star field. Stars drift slowly; near the pointer, close stars link into a constellation ("connect").
 // Respects reduced motion (static render), pauses when off screen or the tab is hidden.
-const TINTS = ["255,255,255", "255,255,255", "255,255,255", "170,200,255", "255,205,160"];
+const DARK_TINTS = ["255,255,255", "255,255,255", "255,255,255", "170,200,255", "255,205,160"];
+const BRIGHT_TINTS = ["46,134,232", "20,163,124", "46,134,232", "123,92,224", "236,106,85"];
 interface Star { x: number; y: number; r: number; a: number; tw: number; ph: number; vx: number; vy: number; c: string; }
 
-export default function Starfield() {
+export default function Starfield({ tone = "dark" }: { tone?: "dark" | "bright" }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current!; const ctx = c.getContext("2d"); if (!ctx) return;
+    const tints = tone === "bright" ? BRIGHT_TINTS : DARK_TINTS;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, raf = 0, on = true, stars: Star[] = []; const mouse = { x: -999, y: -999 };
     const resize = () => {
@@ -17,7 +19,7 @@ export default function Starfield() {
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const n = Math.min(380, Math.round((w * h) / 7000));
       stars = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() < 0.05 ? 1.7 : Math.random() * 0.9 + 0.3, a: Math.random() * 0.6 + 0.25,
-        tw: Math.random() * 1.4 + 0.4, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.05, vy: (Math.random() - 0.5) * 0.05, c: TINTS[Math.floor(Math.random() * TINTS.length)] }));
+        tw: Math.random() * 1.4 + 0.4, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.05, vy: (Math.random() - 0.5) * 0.05, c: tints[Math.floor(Math.random() * tints.length)] }));
     };
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
@@ -30,7 +32,7 @@ export default function Starfield() {
         const near = stars.filter(s => Math.hypot(s.x - mouse.x, s.y - mouse.y) < 190);
         for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
           const d = Math.hypot(near[i].x - near[j].x, near[i].y - near[j].y);
-          if (d < 100) { ctx.strokeStyle = `rgba(147,180,255,${(1 - d / 100) * 0.5})`; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(near[i].x, near[i].y); ctx.lineTo(near[j].x, near[j].y); ctx.stroke(); }
+          if (d < 100) { ctx.strokeStyle = `rgba(${tone === "bright" ? "53,99,217" : "147,180,255"},${(1 - d / 100) * 0.5})`; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(near[i].x, near[i].y); ctx.lineTo(near[j].x, near[j].y); ctx.stroke(); }
         }
       }
     };
@@ -43,6 +45,6 @@ export default function Starfield() {
     const vis = () => { on = !document.hidden; }; document.addEventListener("visibilitychange", vis);
     addEventListener("pointermove", move); document.addEventListener("pointerleave", leave);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener("pointermove", move); document.removeEventListener("pointerleave", leave); document.removeEventListener("visibilitychange", vis); };
-  }, []);
+  }, [tone]);
   return <canvas ref={ref} className="stars" aria-hidden />;
 }
