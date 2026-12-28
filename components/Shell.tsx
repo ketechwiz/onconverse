@@ -79,6 +79,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <button className="ib ghost railbtn" onClick={() => setRail(r => !r)} aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}>{rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}</button>
         <button className="ib ghost closebtn" onClick={() => setSide(false)} aria-label="Close menu"><X size={16} /></button></div>
       <button className="newchat" onClick={startChat} title="New chat"><MessageSquarePlus size={17} /><span className="lbl">New chat</span></button>
+      <Link href="/info" className="searchbtn" title="About Onconverse"><BookOpen size={15} /><span className="lbl">About Onconverse</span></Link>
       <button className="searchbtn" onClick={() => setPal(true)} title="Search and jump (⌘K)"><Search size={15} /><span className="lbl">Search or jump to…</span><kbd className="lbl">⌘K</kbd></button>
       <nav className="sidenav" aria-label="Sections">
         <div className="convhead lbl"><span>Chats</span><span className="muted">{convos.length}</span></div>
