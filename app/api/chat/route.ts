@@ -18,6 +18,21 @@ async function save(b: Body, reply: Reply) {
 
 export async function POST(req: Request) {
   if (limited(clientIp(req))) return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
+  const sb = await supabaseServer();
+  if (sb) {
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError) return NextResponse.json({ error: "Could not verify account access." }, { status: 401 });
+    if (user) {
+      const { data: profile, error: profileError } = await sb.from("profiles").select("account_type").eq("user_id", user.id).maybeSingle();
+      if (profileError) return NextResponse.json({ error: "Could not verify account access." }, { status: 503 });
+      if (!profile) return NextResponse.json({ error: "Choose an account type before chatting." }, { status: 403 });
+      if (profile?.account_type === "child") {
+        const { data: access, error: accessError } = await sb.rpc("minor_access_status");
+        if (accessError) return NextResponse.json({ error: "Could not verify the required parent and child consent." }, { status: 503 });
+        if (!(access as { allowed?: boolean } | null)?.allowed) return NextResponse.json({ error: "A connected parent or guardian and the child's agreement are required before chatting." }, { status: 403 });
+      }
+    }
+  }
   let b: Body;
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (typeof b?.question !== "string" || !b.question.trim()) return NextResponse.json({ error: "Missing question" }, { status: 400 });

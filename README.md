@@ -15,6 +15,8 @@ Clear, sourced explanations of pediatric and adult cancer procedures, adapted to
 - Answers are produced by a language model, wrapped in safety rules that run before and after the model. Each answer says when it is general education only.
 - The app works locally with no backend. Account sync and opt-in research sharing use Supabase.
 - Research measurements are stored without answer text. Only the owner can read their own data.
+- The home page offers sign-in, account creation and adult guest access. Guest chat is kept in the browser and limited to 10 questions; the product overview is at `/info`.
+- Child patient accounts need a connected parent or guardian's permission and the child's own agreement before platform access is enabled.
 
 ## Getting started
 

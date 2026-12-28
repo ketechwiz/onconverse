@@ -31,6 +31,9 @@ import FinishScores from "@/components/FinishScores";
 import { LinkBadge } from "@/components/Links";
 import { supabase } from "@/lib/supabase/client";
 import type { Attachment, CareContext } from "@/lib/pipeline";
+import { useMinorAccess } from "@/lib/minor-access";
+import { MinorAccessChecklist } from "@/components/MinorAccess";
+import { countGuestPrompts, guestPromptLimitReached } from "@/lib/guest-access";
 
 const SUGGEST: Record<"child" | "young" | "adult" | "parent" | "physician", [string, LucideIcon][]> = {
   child: [["What happens during a biopsy?", Stethoscope], ["What is an MRI?", Magnet], ["Can you explain a CT scan?", Scan], ["What does tissue mean?", BookOpen]],
@@ -66,11 +69,14 @@ function Bubble({ text, animate, rtl, lang, onTick, onCaughtUp }: { text: string
 export default function Chat() {
   const [profile, setProfile, pready] = useProfile();
   const acct = useAccount(); const researchAccess = useResearchAccess();
+  const minorAccess = useMinorAccess();
   const aud = audienceFor(acct.mode, profile.age); const informational = aud === "parent" || aud === "physician"; const patient = !informational; const young = aud === "3-5" || aud === "6-8";
   const [voiceMode, setVoiceMode] = useLocal<boolean>("onc.voicemode", false); const [files, setFiles] = useState<Attachment[]>([]); const fileRef = useRef<HTMLInputElement>(null);
   const [finish, setFinish] = useState(false); const [care, setCare] = useState<CareContext[]>([]);
-  const { active, activeId, ready, addMsg, patchMsg, removeMsg, newChat } = useChat();
+  const { active, activeId, convos, ready, addMsg, patchMsg, removeMsg, newChat } = useChat();
   const msgs = active?.msgs ?? [];
+  const guestPrompts = acct.signedIn ? 0 : countGuestPrompts(convos);
+  const guestLocked = !acct.signedIn && guestPromptLimitReached(guestPrompts);
   const [, setLog] = useLog(); const [marks, setMarks] = useBookmarks(); const [memory, setMemory] = useMemory(); const [, setViewed] = useViewed(); const [, setChecks] = useChecks(); const sync = useSync();
   /** Saves structured events to the account when signed in (spec 21.2). Local storage is always written first. */
   const voice = useReadAloud();
@@ -117,7 +123,7 @@ export default function Chat() {
   }, [busy]);
 
   async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null, viaVoice = false, pre: string | null = null) {
-    if (!raw.trim() || busy) return;
+    if (!raw.trim() || busy || guestLocked) return;
     // The "before we start" check-in appears after someone sends their first question (not on the empty start screen),
     // then the question goes as soon as it is answered or closed. Voice mode skips it to stay simple.
     if (pre == null && !regenOf && !clar && !viaVoice && !voiceMode && msgs.length === 0 && needPre) { setHeld(raw.trim()); setInput(""); return; }
@@ -208,6 +214,20 @@ export default function Chat() {
     const r = s.getRangeAt(0).getBoundingClientRect(); setPick({ text: t, x: r.left + r.width / 2, y: r.top }); };
   const def = pick ? WORDS.find(w => w.term.toLowerCase() === pick.text.toLowerCase().replace(/[^a-z ]/gi, "")) : null;
   if (!ready || !pready) return null;
+  if (acct.signedIn && acct.loaded && !acct.accountType) {
+    return <div className="chatwrap"><div className="access-gate"><div className="eyebrow">Account setup</div><h1>Choose your account type</h1>
+      <p>Complete this step before starting a conversation.</p><Link href="/account" className="btn">Go to Account</Link></div></div>;
+  }
+  if (acct.signedIn && acct.loaded && acct.accountType === "child" && (minorAccess.loading || !minorAccess.status?.allowed)) {
+    return <div className="chatwrap"><div className="access-gate">
+      <div className="eyebrow">A parent or guardian is needed</div>
+      <h1>Let&apos;s get connected first</h1>
+      <p>For a child account, a connected parent or guardian must give permission, and you must agree too, before using Onconverse.</p>
+      <MinorAccessChecklist side="child" status={minorAccess.status} error={minorAccess.error} loading={minorAccess.loading} refresh={minorAccess.refresh} />
+      {!minorAccess.status?.connected && <div className="row"><Link href="/account" className="btn">Go to Account to connect</Link><Link href="/privacy" className="btn alt">Privacy information</Link></div>}
+      {minorAccess.status?.connected && !minorAccess.status.guardian_consented && <p className="muted">Ask your parent or guardian to finish the checklist on the Parent dashboard.</p>}
+    </div></div>;
+  }
   const rep = msgs.find(m => m.id === sel)?.reply ?? [...msgs].reverse().find(m => m.reply)?.reply;
   const lastBot = [...msgs].reverse().find(m => m.role === "bot");
   const lastTopic = [...msgs].reverse().find(m => m.reply?.topicId)?.reply?.topicId;
@@ -229,7 +249,12 @@ export default function Chat() {
     <div className="row"><button className="btn" onClick={() => { setFinish(false); newChat(); }}>Start a new conversation</button><button className="btn alt" onClick={() => setFinish(false)}>Keep asking</button></div></div>);
   const fin = finishLabel(aud); const postDone = checkins.some(c => c.phase === "post" && c.conv === convId);
   const startFinish = () => { setFinish(true); setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), 80); };
-  const composerEl = (<div className="composer"><div className="col760">
+  const composerEl = guestLocked ? <div className="guest-limit" role="status">
+    <h2>You&apos;ve used your 10 guest questions</h2>
+    <p>Your conversations are saved in this browser. Create a free account to keep chatting and take your history with you.</p>
+    <Link className="btn" href="/account?new=1">Create a free account</Link>
+    <Link className="linkbtn" href="/account">Already have an account? Sign in</Link>
+  </div> : (<div className="composer"><div className="col760">
     {files.length > 0 && <div className="fchips">{files.map((f, i) => <span key={i} className="fchip">{f.kind === "image" ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={f.data} alt="" /> : <FileText size={14} />}{f.name}<button onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}><X size={12} /></button></span>)}
       {files.some(f => f.kind !== "text") && <span className="muted fnote">Photos and PDFs can show names or faces; crop those out first.</span>}</div>}
     <form className="pill" onSubmit={e => { e.preventDefault(); busy ? stop() : send(input); }}>

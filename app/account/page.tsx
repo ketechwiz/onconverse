@@ -33,7 +33,7 @@ function SignIn() {
       if ((error.code !== "invalid_credentials" && !/invalid login credentials/i.test(error.message)) || i === emails.length - 1) break;
     }
     setBusy(false);
-    if (message) setErr(/invalid/i.test(message) ? "That username and password don't match." : message); else router.push("/dashboard"); };
+    if (message) setErr(/invalid/i.test(message) ? "That username and password don't match." : message); else router.push("/chat"); };
   return (<form onSubmit={go}>
     <label htmlFor="who">Username</label><input id="who" type="text" autoComplete="username" autoCapitalize="none" required value={who} onChange={e => setWho(e.target.value)} placeholder="your username (or email for older accounts)" />
     <label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={e => setPw(e.target.value)} />
@@ -43,9 +43,9 @@ function SignIn() {
     {err && <div className="banner" role="alert">{err}</div>}</form>);
 }
 
-function SignUp() {
+function SignUp({ initialType }: { initialType: AccountType | null }) {
   const sb = supabase(); const router = useRouter();
-  const [type, setType] = useState<AccountType | null>(null); const [age, setAge] = useState<string>("9-12");
+  const [type, setType] = useState<AccountType | null>(initialType); const [age, setAge] = useState<string>("9-12");
   const [u, setU] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [contact, setContact] = useState(false); const [email, setEmail] = useState(""); const [phone, setPhone] = useState("");
   const [note, setNote] = useState(""); const [kids, setKids] = useState<Kid[]>([]); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ id: string; kids: { username: string; id: string }[]; research: boolean } | null>(null);
   const [researchAck, setResearchAck] = useState({ age: false, approved: false });
@@ -78,12 +78,12 @@ function SignUp() {
     {done.kids.length > 0 && <><p>Your children&apos;s accounts are ready and connected to you. They sign in with their own username and password:</p><ul>{done.kids.map(k => <li key={k.id}><b>{k.username}</b> · ID {formatId(k.id)}</li>)}</ul><p className="muted">When they first sign in, they&apos;re told that you can see their chats (under 13) or their progress (13 and older).</p></>}
     {type === "researcher" && <div className="callout"><Clock size={15} /> An administrator needs to approve your research team account. Until then you can use the informational chat.</div>}
     {type === "physician" && <div className="callout">You can start straight away. You only see a patient&apos;s information after they (or their parent) accept your request.</div>}
-    <button className="btn" onClick={() => router.push("/dashboard")}>Go to my dashboard</button></div>);
+    <button className="btn" onClick={() => router.push("/chat")}>Open chat</button></div>);
   return (<form onSubmit={submit}>
     <label>I am…</label>
     <div className="typegrid">{ACCOUNT_TYPES.filter(t => t.id !== "adult").map(t => <button type="button" key={t.id} className={"typecard" + (type === t.id ? " on" : "")} aria-pressed={type === t.id} onClick={() => setType(t.id)}><b>{t.id === "child" ? "A patient" : t.label}</b><span>{t.id === "child" ? "Learning about my own care (kids, teens and adults)" : t.who}</span>{t.needsApproval && <em>Needs approval</em>}</button>)}</div>
     {type === "child" && <><label>How old are you?</label><div className="chips">{[...LEVELS, "adult"].map(a => <button type="button" key={a} className={"chip" + (age === a ? " on" : "")} aria-pressed={age === a} onClick={() => setAge(a)}>{a === "adult" ? "18 or older" : a} {a !== "adult" && <span className="muted">{PROFILES[a as keyof typeof PROFILES]}</span>}</button>)}</div>
-      {age !== "adult" && <p className="muted">Under 13? It&apos;s best if a parent makes your account with you (choose “Parent or caregiver” and add yourself as a child).</p>}</>}
+      {age !== "adult" && <p className="muted">Under 18? Before chatting, you must connect a parent or guardian and complete a short checklist together. A parent can create your account and connect it from their Parent dashboard.</p>}</>}
     {type && <>
       {type === "child" && <div className="callout"><b>Optional research participation</b><p>Opting in shares pseudonymized measurements, not chat text. Participation is optional and can be stopped later from your Account page. Read about <Link href="/privacy">privacy and research data</Link>.</p>
         {canConsentAtSignup ? <>
@@ -140,6 +140,8 @@ function ChooseType() {
 function Account() {
   const { configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready } = useSync(); const q = useSearchParams(); const acct = useAccount(); const chat = useChat();
   const [tab, setTab] = useState<"signin" | "signup">(q.get("new") ? "signup" : "signin");
+  const requestedType = q.get("type");
+  const initialType = ACCOUNT_TYPES.some(t => t.id === requestedType) ? requestedType as AccountType : null;
   const [err, setErr] = useState<string | null>(q.get("error") ? ERRORS[q.get("error")!] ?? "Sign-in failed." : null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState<{ on: boolean; at: string | null; pseudonym: string | null } | null>(null); const [ack, setAck] = useState({ age: false, approved: false });
   const [confirmDel, setConfirmDel] = useState(false); const [confirmClear, setConfirmClear] = useState(false); const [delReq, setDelReq] = useState<string | null>(null);
@@ -155,7 +157,7 @@ function Account() {
     {!user && <p>Onconverse works without an account; everything stays in this browser. An account keeps your conversations, connects you with your parent or doctor, and follows you to another device.</p>}
     {!configured && <div className="card"><h2><CloudOff size={18} style={{ verticalAlign: "-3px", marginRight: 8 }} />Accounts are not connected</h2><p>This deployment has no Supabase project, so data stays on this device.</p></div>}
     {configured && ready && !user && <div className="card"><div className="tabs" role="tablist">{([["signin", "Sign in"], ["signup", "Create account"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
-      {tab === "signin" ? <SignIn /> : <SignUp />}{err && <div className="banner" role="alert">{err}</div>}</div>}
+      {tab === "signin" ? <SignIn /> : <SignUp initialType={initialType} />}{err && <div className="banner" role="alert">{err}</div>}</div>}
 
     {configured && user && <>
       <IdCard />

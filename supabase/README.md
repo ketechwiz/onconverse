@@ -25,9 +25,9 @@ supabase db push
 
 If other migrations were already run manually, mark each of those versions as applied too. Alternatively, continue in the SQL Editor with only the migrations that have not yet been applied.
 
-If applying migrations through the Dashboard SQL Editor instead, run **every** `migrations/*.sql` file in timestamp order, starting with `20261124000000_onconverse_init.sql` and ending with `20261129000000_accounts_v3.sql`. Do not apply only the initial migration; it does not create the schema and RPC functions required by the current app.
+If applying migrations through the Dashboard SQL Editor instead, run **every** `migrations/*.sql` file in timestamp order, starting with `20261124000000_onconverse_init.sql` and ending with the newest migration in the repository. Do not apply only the initial migration; it does not create the schema and RPC functions required by the current app.
 
-The initial migration creates the research tables below. Later migrations add the profiles, account and role-management tables, patient/physician records, and supporting functions used by the app:
+The initial migration creates the research tables below. Later migrations add the profiles, account and role-management tables, patient/physician records, minor platform-consent workflow, and supporting functions used by the app:
 | Table | Purpose | Who can read |
 |---|---|---|
 | `user_state` | One row per synced browser key (profile, chats, memory...) | the owner only |
@@ -57,6 +57,7 @@ If the browser reports `400` for `/auth/v1/token?grant_type=password`, open that
 - Email/password provider disabled: enable the **Email** provider as described above.
 - If account creation fails or the app reports a missing function/table, check that all migrations were applied successfully, especially `20261128000200_accounts_v2.sql` and `20261129000000_accounts_v3.sql`.
 - Confirm the deployed URL and key point to the same project. After changing deployment variables, rebuild/redeploy the app.
+- Apply `20261228000000_minor_platform_consent.sql` before deploying the guardian-consent gate. Signed-in child accounts fail closed if the consent-status function is unavailable.
 
 ## 5. Make a researcher account
 Researchers see all shared rows. Grant the role from the SQL editor (it lives in `app_metadata`, which users cannot edit):

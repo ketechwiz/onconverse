@@ -14,13 +14,17 @@ import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { Assignments, Chats, ContextEditor, Learned, Progress, Questions } from "@/components/PatientPanels";
 import { formatId, usernameOk } from "@/lib/roles";
 import { LEVELS } from "@/lib/content";
+import { useMinorAccess } from "@/lib/minor-access";
+import { MinorAccessChecklist } from "@/components/MinorAccess";
 
 const teenBand = (a: string | null) => a === "13-15" || a === "16-18";
 
 function ChildCard({ c, me, docs, onChange }: { c: Patient; me: string; docs: string[]; onChange: () => void }) {
   const s = useMemo(() => summarize(c), [c]); const f = useMemo(() => flags(c, s), [c, s]); const [tab, setTab] = useState<"progress" | "readings" | "questions" | "chats" | "context">("progress");
+  const access = useMinorAccess(c.id);
   return (<div className="childcard"><div className="cchead"><div><div className="eyebrow">Your child{c.age ? ` · ages ${c.age.replace("-", "–")}` : ""} · ID {formatId(c.publicId)}</div><h2>{c.username ?? "Child"}</h2></div>
     {docs.length > 0 && <span className="muted"><Stethoscope size={14} /> {docs.join(", ")}</span>}</div>
+    {c.type === "child" && <MinorAccessChecklist side="guardian" patientId={c.id} status={access.status} error={access.error} loading={access.loading} refresh={access.refresh} />}
     {f.length > 0 && <ul className="plain flags">{f.map(x => <li key={x.text} className={x.level}>{x.text}</li>)}</ul>}
     <div className="tabs" role="tablist">{([["progress", "How they're doing"], ["readings", `From their doctor (${c.assignments.length})`], ["questions", `Questions (${c.questions.length})`], ["chats", "Chats"], ["context", "Add context"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === "progress" && <><Progress s={s} /><Learned s={s} /></>}
