@@ -15,7 +15,6 @@ function LangSelect() {
 import { useProfile } from "@/lib/store";
 import { formatId, type Mode } from "@/lib/roles";
 import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
-import { useMinorAccess } from "@/lib/minor-access";
 
 type Group = [string, [string, string, LucideIcon][]];
 const LEARN: Group = ["Learn", [["/procedures", "Procedure explorer", Stethoscope], ["/anatomy", "Anatomy", Bone], ["/words", "Medical words", BookOpen]]];
@@ -38,9 +37,8 @@ const NAV: Record<Mode | "guest", Group[]> = {
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const { convos, activeId, select, newChat, remove } = useChat();
   const [theme, setTheme] = useState<ThemeChoice>("system"); const [tmenu, setTmenu] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
-  const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState(""); const [guestAdult, setGuestAdult] = useState(false);
+  const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState("");
   const isChat = path === "/chat"; const acct = useAccount(); const [profile, setProfile] = useProfile();
-  const minorAccess = useMinorAccess();
   const researchPage = RESEARCH_PAGE_PATHS.some(h => path === h || path.startsWith(h + "/"));
   // Signed in: the interface for the account type. Guests trying the prototype see everything unless they hide research tools.
   const navKey: Mode | "guest" = acct.signedIn ? acct.mode : "guest";
@@ -49,12 +47,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !acct.researcher && !(path === "/research" && participantResearch) && (acct.loaded || !acct.signedIn);
   const groups: Group[] = participantResearch ? [["Research", [["/research", "Research dashboard", ChartLine]]], ...NAV[navKey]] : NAV[navKey];
   const young = (acct.mode === "child" || !acct.signedIn) && (profile.age === "3-5" || profile.age === "6-8");
-  const minorAccount = acct.signedIn && (acct.accountType === "child" || (!acct.accountType && acct.mode === "child"));
   const accountSetupRequired = acct.signedIn && acct.loaded && !acct.accountType;
-  const minorRestricted = accountSetupRequired || (minorAccount && (minorAccess.loading || !minorAccess.status?.allowed));
-  const guestAgeRequired = !acct.signedIn && !guestAdult && !["/info", "/account", "/privacy"].includes(path);
-  const accessExempt = ["/chat", "/account", "/parent", "/privacy"].includes(path);
-  useEffect(() => { try { setGuestAdult(localStorage.getItem("onc.guestAdult") === "1"); } catch { setGuestAdult(false); } }, []);
   useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; el.dataset.age = acct.mode === "child" ? profile.age : acct.mode; if (young) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age, young]);
   // Keep the local profile's role in step with the account, so chat and pages adapt to who is signed in.
   useEffect(() => {
@@ -113,22 +106,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="mainpane" id="main" tabIndex={-1}>
       <div className="topbar"><button className="ib" onClick={() => setSide(true)} aria-label="Open menu"><Menu size={18} /></button><Link href="/" className="logo"><span className="mark"><i /></span>Onconverse</Link><Link href="/info" className="topinfo">Info</Link><span className="grow" />{!isChat && <LangSelect />}<button className="ib" onClick={startChat} aria-label="New chat"><Plus size={18} /></button></div>
       {!acct.signedIn && acct.loaded && <aside className="save-notice" role="note">
-        <span><b>Not saved to an account.</b> {acct.configured
-          ? "Your chats and profile stay in this browser. Create an account to sync them across devices."
-          : "Your chats and profile stay in this browser; accounts are not enabled here."}</span>
+        <span><b>Guest mode.</b> By using Onconverse as a guest, you acknowledge this is an AI education prototype, not medical advice. Your profile and conversations stay in this browser, but questions and relevant context are sent to an AI provider to generate answers. No research data is shared unless you separately opt in. <Link href="/privacy">Privacy details</Link>.</span>
         {acct.configured && <Link className="btn alt sm" href="/account?new=1">Create account</Link>}
       </aside>}
-      {guestAgeRequired ? <div className="entry-gate">
-        <div className="eyebrow">Guest access</div><h1>Guest access is for adults</h1>
-        <p>Children and teens need a connected parent or guardian, and both sides must complete the consent checklist before using Onconverse.</p>
-        <button className="btn" onClick={() => { try { localStorage.setItem("onc.guestAdult", "1"); } catch {} setProfile(p => ({ ...p, role: "adult" })); setGuestAdult(true); router.push("/chat"); }}>I am 18 or older — continue as guest</button>
-        <Link href="/account?new=1&type=child" className="linkbtn">I&apos;m under 18 — connect with a parent or guardian</Link>
-      </div> : minorRestricted && !accessExempt ? <div className="page"><div className="pagein"><div className="card access-gate">
-        <div className="eyebrow">A parent or guardian is needed</div><h1>Finish the consent checklist first</h1>
-        <p>This child account can use Onconverse after a guardian connects and gives permission, and the child completes their own agreement.</p>
-        {!minorAccess.status?.connected && <Link href="/account" className="btn">Go to Account to connect</Link>}
-        {minorAccess.error && <p className="banner" role="alert">Could not check consent status: {minorAccess.error}</p>}
-      </div></div></div> : isChat ? children : <div className="page"><div className="pagetop"><LangSelect /></div><div className={"pagein" + (researchPage ? " research-page" : "")}>{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconverse is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
+      {isChat ? children : <div className="page"><div className="pagetop"><LangSelect /></div><div className={"pagein" + (researchPage ? " research-page" : "")}>{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconverse is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
     </div>
     {pal && <div className="overlay" onClick={() => setPal(false)}><div className="pal" role="dialog" aria-label="Jump to" onClick={e => e.stopPropagation()}>
       <div className="palin"><Search size={16} /><input autoFocus type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Jump to a page…" aria-label="Jump to" onKeyDown={e => { if (e.key === "Enter" && items[0]) go(items[0][0]); }} /></div>

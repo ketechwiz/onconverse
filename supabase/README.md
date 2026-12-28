@@ -46,11 +46,8 @@ The password sign-in flow does not need a redirect URL. If enabling password rec
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
-DATABASE_URL=<server-only PostgreSQL connection string>
 ```
 The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported. Set the values in `.env.local` and in Vercel (Production and Preview), then restart the dev server or redeploy; `NEXT_PUBLIC_*` values are embedded at build time. Use the URL and publishable/anon key from the **same** project. Never put the `service_role` key in the app.
-
-`DATABASE_URL` is used by the server to connect directly to the PostgreSQL database that contains `profiles` and `family_links`; consent does not use a Supabase RPC or PostgREST schema cache. Configure a server-only connection with permission to read `profiles` and `family_links` and to read, insert, and update `minor_access_consents`. Apply `20261228000000_minor_platform_consent.sql` to that database before enabling the consent checklist. Do not expose this connection string through a `NEXT_PUBLIC_` variable.
 
 ## Troubleshooting password sign-in
 
@@ -60,7 +57,6 @@ If the browser reports `400` for `/auth/v1/token?grant_type=password`, open that
 - Email/password provider disabled: enable the **Email** provider as described above.
 - If account creation fails or the app reports a missing function/table, check that all migrations were applied successfully, especially `20261128000200_accounts_v2.sql` and `20261129000000_accounts_v3.sql`.
 - Confirm the deployed URL and key point to the same project. After changing deployment variables, rebuild/redeploy the app.
-- Apply `20261228000000_minor_platform_consent.sql` and configure `DATABASE_URL` before deploying the guardian-consent gate. Signed-in child accounts fail closed if the direct PostgreSQL connection or consent table is unavailable.
 
 ## 5. Make a researcher account
 Researchers see all shared rows. Grant the role from the SQL editor (it lives in `app_metadata`, which users cannot edit):

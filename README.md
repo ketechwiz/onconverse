@@ -14,9 +14,9 @@ Clear, sourced explanations of pediatric and adult cancer procedures, adapted to
 
 - Answers are produced by a language model, wrapped in safety rules that run before and after the model. Each answer says when it is general education only.
 - The app works locally with no backend. Account sync and opt-in research sharing use Supabase.
-- Research measurements are stored without answer text. Only the owner can read their own data.
-- The home page offers sign-in, account creation and adult guest access. Guest chat is kept in the browser and limited to 10 questions; the product overview is at `/info`.
-- Child patient accounts need a connected parent or guardian's permission and the child's own agreement before platform access is enabled.
+- Optional research sharing stores pseudonymized measurements and adaptation data, not chat text. Researchers only see this data after a participant opts in.
+- The home page offers sign-in, account creation and guest access. Guest chat is kept in the browser and limited to 10 questions; the product overview is at `/info`.
+- Child patient accounts can use the platform after account creation. Parent connections still control family access to account information.
 
 ## Getting started
 
@@ -36,7 +36,6 @@ npm run dev                  # http://localhost:3000
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE` | Gemini provider settings. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE`, `OPENROUTER_REFERER`, `OPENROUTER_TTS_MODEL`, `OPENROUTER_STT_MODEL` | OpenRouter provider settings, including voice. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Optional. Account sync and research sharing. |
-| `DATABASE_URL` | Server-only PostgreSQL connection used for parent/child platform consent when cloud accounts are enabled. |
 
 Without Supabase variables, the app runs in local-only mode. To set up Supabase, see [`supabase/README.md`](supabase/README.md).
 

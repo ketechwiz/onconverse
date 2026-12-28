@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { run, type RunInput } from "@/lib/pipeline";
 import { clientIp, limited } from "@/lib/ratelimit";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getMinorAccessStatus } from "@/lib/minor-access-server";
 import { persistTurn } from "@/lib/persist";
 import type { Reply } from "@/lib/engine";
 import { deidentify } from "@/lib/deidentify";
@@ -27,15 +26,6 @@ export async function POST(req: Request) {
       const { data: profile, error: profileError } = await sb.from("profiles").select("account_type").eq("user_id", user.id).maybeSingle();
       if (profileError) return NextResponse.json({ error: "Could not verify account access." }, { status: 503 });
       if (!profile) return NextResponse.json({ error: "Choose an account type before chatting." }, { status: 403 });
-      if (profile?.account_type === "child") {
-        try {
-          const access = await getMinorAccessStatus(user.id);
-          if (!access.allowed) return NextResponse.json({ error: "A connected parent or guardian and the child's agreement are required before chatting." }, { status: 403 });
-        } catch (error) {
-          console.error("Could not verify child consent:", error);
-          return NextResponse.json({ error: "Could not verify the required parent and child consent." }, { status: 503 });
-        }
-      }
     }
   }
   let b: Body;

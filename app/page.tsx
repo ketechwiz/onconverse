@@ -46,6 +46,7 @@ export default function Home() {
           </Link>;
         })}
       </div>}
+      <p className="platform-disclosure" role="note">By creating an account or continuing as a guest, you acknowledge that Onconverse is an AI-powered research prototype for general education, not medical advice or a replacement for your care team. Questions and relevant profile details are sent to AI providers to generate answers. Signed-in account data and saved chats are stored for account sync; guest data stays in this browser. No research data is shared unless you separately opt in. <Link href="/privacy">Read Privacy and data</Link>.</p>
       <div className="entry-guest">Or use as guest <Link href="/chat">Continue without an account <ArrowRight size={14} /></Link></div>
     </section>
     <footer className="lpfoot"><span>Onconverse is a research prototype for general education, not medical advice.</span><span className="grow" /><Link href="/privacy">Privacy</Link><Link href="/info">About</Link></footer>

@@ -114,7 +114,7 @@ export default function InfoPage() {
 
       <section className="lpsec" id="care"><div className="lpcol"><div className="eyebrow">Care</div><h2 className="big">Built to be trusted with children.</h2>
         <div className="three">
-          <div><h3>Private by design</h3><p>No names: usernames instead of emails, personal details stripped before anything is sent, contact details encrypted. Under-18 patient accounts need a connected parent or guardian to give permission, and the young person must agree too, before the platform opens. Research use is separate and off by default.</p></div>
+          <div><h3>Privacy and research</h3><p>Usernames instead of names; personal details are removed from questions before they are sent to AI providers; optional contact details are encrypted. Signed-in account data and chats are stored for account sync. Research sharing is separate, optional, and limited to pseudonymized measurements and adaptation data—not chat text.</p></div>
           <div><h3>Honest about limits</h3><p>It will not diagnose, give doses or discuss prognosis. Safety rules run before and after the model, and the answer says when it is only general education.</p></div>
           <div><h3>Open to review</h3><p>Every answer lists what it used, what it changed and what it did not do. Clinicians can rate any answer, and ratings feed the research tools.</p></div>
         </div></div></section>

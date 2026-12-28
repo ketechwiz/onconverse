@@ -14,8 +14,6 @@ import { useAccount, refreshAccount } from "@/lib/account";
 import { useChat } from "@/lib/chat";
 import { ChildPairing } from "@/components/Family";
 import { MyCarers, PendingLinks } from "@/components/Links";
-import { MinorAccessChecklist } from "@/components/MinorAccess";
-import { useMinorAccess } from "@/lib/minor-access";
 import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmails, usernameOk, type AccountType } from "@/lib/roles";
 import { LEVELS, PROFILES } from "@/lib/content";
 
@@ -85,13 +83,13 @@ function SignUp({ initialType }: { initialType: AccountType | null }) {
     <label>I am…</label>
     <div className="typegrid">{ACCOUNT_TYPES.filter(t => t.id !== "adult").map(t => <button type="button" key={t.id} className={"typecard" + (type === t.id ? " on" : "")} aria-pressed={type === t.id} onClick={() => setType(t.id)}><b>{t.id === "child" ? "A patient" : t.label}</b><span>{t.id === "child" ? "Learning about my own care (kids, teens and adults)" : t.who}</span>{t.needsApproval && <em>Needs approval</em>}</button>)}</div>
     {type === "child" && <><label>How old are you?</label><div className="chips">{[...LEVELS, "adult"].map(a => <button type="button" key={a} className={"chip" + (age === a ? " on" : "")} aria-pressed={age === a} onClick={() => setAge(a)}>{a === "adult" ? "18 or older" : a} {a !== "adult" && <span className="muted">{PROFILES[a as keyof typeof PROFILES]}</span>}</button>)}</div>
-      {age !== "adult" && <p className="muted">Under 18? Before chatting, you must connect a parent or guardian and complete a short checklist together. A parent can create your account and connect it from their Parent dashboard.</p>}</>}
+      {age !== "adult" && <p className="muted">You can use the platform after creating your account. Connecting a parent or guardian adds family support; see Privacy and data for what connected adults can see.</p>}</>}
     {type && <>
       {type === "child" && <div className="callout"><b>Optional research participation</b><p>Opting in shares pseudonymized measurements, not chat text. Participation is optional and can be stopped later from your Account page. Read about <Link href="/privacy">privacy and research data</Link>.</p>
         {canConsentAtSignup ? <>
           <label className="ck"><input type="checkbox" checked={researchAck.age} onChange={e => setResearchAck({ ...researchAck, age: e.target.checked })} />I am 18 or older, or my parent or guardian has given permission and I agree to take part.</label>
           <label className="ck"><input type="checkbox" checked={researchAck.approved} onChange={e => setResearchAck({ ...researchAck, approved: e.target.checked })} />I was invited by a study approved by a review committee (for example an IRB or science fair SRC).</label>
-        </> : <p className="muted">For children under 13, a parent must be connected first. You can opt in together from the Account page.</p>}</div>}
+        </> : <p className="muted">For children under 13, a parent or guardian must be connected before opting into research. You can manage research participation later from the Account page.</p>}</div>}
       <label htmlFor="u">Choose a username</label><input id="u" type="text" autoCapitalize="none" autoComplete="username" value={u} onChange={e => setU(e.target.value.toLowerCase())} placeholder="letters, numbers, dots or underscores" maxLength={24} />
       <p className="muted">{u && !usernameOk(u) ? "3 to 24 characters: letters, numbers, dots or underscores." : "Don't use your real name. Usernames are private to you and the people you connect with."}</p>
       <label htmlFor="p1">Password <span className="muted">(at least 8 characters)</span></label><input id="p1" type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} />
@@ -106,6 +104,7 @@ function SignUp({ initialType }: { initialType: AccountType | null }) {
           <select aria-label="Child's age" value={k.age} onChange={e => setKids(ks => ks.map((x, j) => (j === i ? { ...x, age: e.target.value } : x)))}>{LEVELS.map(a => <option key={a} value={a}>Ages {a}</option>)}</select>
           <button type="button" className="ib" aria-label="Remove" onClick={() => setKids(ks => ks.filter((_, j) => j !== i))}><X size={15} /></button></div>)}
         {kids.length < 10 && <button type="button" className="btn alt sm" onClick={() => setKids(ks => [...ks, { username: "", password: "", age: "6-8" }])}><Plus size={14} />Add a child</button>}</div>}
+      <p className="platform-disclosure" role="note">By creating this account, you acknowledge that Onconverse is an AI-powered research prototype for general education, not medical advice or a replacement for your care team. Questions and relevant profile details are sent to AI providers to generate answers, and account data and saved chats are stored in your account for sync. No research data is shared unless you complete a separate, optional research opt-in. <Link href="/privacy">Read Privacy and data</Link>.</p>
       <div className="row" style={{ marginTop: 20 }}><button className="btn" disabled={busy || !ok}>{busy ? "Creating…" : "Create account"}</button></div>
       <p className="muted">Passwords are hashed with bcrypt and never stored or shown in plain text.</p></>}
     {err && <div className="banner" role="alert">{err}</div>}</form>);
@@ -139,73 +138,6 @@ function ChooseType() {
     <button className="btn" disabled={busy} onClick={async () => { if (!sb) return; setBusy(true); await sb.rpc("choose_account_type", { p_type: t, p_age: t === "child" ? age : null }); setBusy(false); refreshAccount(); }}>Save</button></div>);
 }
 
-function ChildProfileConsent() {
-  const access = useMinorAccess();
-  return <div className="card" id="platform-consent"><div className="eyebrow">Profile · platform access</div><h2>Parent permission and your agreement</h2>
-    <p className="muted">Complete this checklist with your parent or guardian to use Onconverse.</p>
-    <MinorAccessChecklist side="child" status={access.status} error={access.error} loading={access.loading} refresh={access.refresh} />
-  </div>;
-}
-
-interface ConnectedChild { id: string; username: string | null; publicId: string | null }
-
-function ConnectedChildConsent({ child }: { child: ConnectedChild }) {
-  const access = useMinorAccess(child.id);
-  if (!access.loading && !access.error && !access.status?.required) return null;
-  return <div className="profile-consent-child">
-    <h3>{child.username ?? `Patient ${formatId(child.publicId)}`}</h3>
-    <MinorAccessChecklist side="guardian" patientId={child.id} status={access.status} error={access.error} loading={access.loading} refresh={access.refresh} />
-  </div>;
-}
-
-function ParentProfileConsent() {
-  const { user } = useSync();
-  const [children, setChildren] = useState<ConnectedChild[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      if (!user) { setChildren([]); setLoading(false); return; }
-      const sb = supabase();
-      if (!sb) { setError("Accounts are not available."); setLoading(false); return; }
-      setLoading(true); setError(null);
-      const { data: links, error: linksError } = await sb.from("family_links").select("child_id").eq("parent_id", user.id);
-      if (linksError) {
-        if (!cancelled) { setError(linksError.message); setLoading(false); }
-        return;
-      }
-      const ids = [...new Set((links ?? []).map(link => link.child_id))];
-      if (!ids.length) {
-        if (!cancelled) { setChildren([]); setLoading(false); }
-        return;
-      }
-      const { data: profiles, error: profilesError } = await sb.from("profiles")
-        .select("user_id,username,public_id,account_type").in("user_id", ids);
-      if (profilesError) {
-        if (!cancelled) { setError(profilesError.message); setLoading(false); }
-        return;
-      }
-      if (!cancelled) {
-        setChildren((profiles ?? []).filter(profile => profile.account_type === "child")
-          .map(profile => ({ id: profile.user_id, username: profile.username, publicId: profile.public_id })));
-        setLoading(false);
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, [user]);
-
-  if (!loading && !error && children.length === 0) return null;
-  return <div className="card" id="platform-consent"><div className="eyebrow">Profile · platform access</div><h2>Child access consent</h2>
-    {loading ? <p className="muted">Checking connected children…</p>
-      : error ? <p className="banner" role="alert">Could not load connected children: {error}</p>
-        : <>{children.map(child => <ConnectedChildConsent key={child.id} child={child} />)}
-          {children.length === 0 && <p className="muted">No connected child accounts need this checklist right now.</p>}</>}
-  </div>;
-}
-
 function Account() {
   const { configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready } = useSync(); const q = useSearchParams(); const acct = useAccount(); const chat = useChat();
   const [tab, setTab] = useState<"signin" | "signup">(q.get("new") ? "signup" : "signin");
@@ -232,8 +164,6 @@ function Account() {
       <IdCard />
       {acct.loaded && !acct.accountType && <ChooseType />}
       <PendingLinks />
-      {acct.mode === "child" && <ChildProfileConsent />}
-      {acct.mode === "parent" && <ParentProfileConsent />}
       <div className="card"><h2>Signed in</h2>
         <p className="muted">{status === "syncing" ? "Saving…" : status === "error" ? "Sync problem" : "Saved and up to date"} · last sync {lastSync ? new Date(lastSync).toLocaleString() : "never"}</p>{(error || err) && <div className="banner" role="alert">{error ?? err}</div>}
         <div className="row"><button className="btn alt" onClick={syncNow} disabled={status === "syncing"}><RefreshCw size={15} />Sync now</button>{patient && <Link className="btn alt" href="/history">Conversation history</Link>}<button className="btn alt" onClick={signOut}><LogOut size={15} />Sign out</button></div></div>
