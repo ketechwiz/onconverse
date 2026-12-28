@@ -36,6 +36,7 @@ npm run dev                  # http://localhost:3000
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE` | Gemini provider settings. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE`, `OPENROUTER_REFERER`, `OPENROUTER_TTS_MODEL`, `OPENROUTER_STT_MODEL` | OpenRouter provider settings, including voice. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Optional. Account sync and research sharing. |
+| `DATABASE_URL` | Server-only PostgreSQL connection used for parent/child platform consent when cloud accounts are enabled. |
 
 Without Supabase variables, the app runs in local-only mode. To set up Supabase, see [`supabase/README.md`](supabase/README.md).
 

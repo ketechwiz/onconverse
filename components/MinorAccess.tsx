@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { Check, ShieldCheck } from "lucide-react";
 import type { MinorAccessStatus } from "@/lib/minor-access";
-import { supabase } from "@/lib/supabase/client";
 
 export function MinorAccessChecklist({ side, patientId, status, error, loading, refresh }: {
   side: "child" | "guardian";
@@ -18,12 +17,22 @@ export function MinorAccessChecklist({ side, patientId, status, error, loading, 
   const done = side === "child" ? status?.child_consented : status?.guardian_consented;
   const connected = !!status?.connected;
   const submit = async () => {
-    const sb = supabase();
-    if (!sb) { setMessage("Accounts are not available."); return; }
     setBusy(true); setMessage(null);
-    const { error: e } = await sb.rpc("acknowledge_minor_access", { p_patient: patientId ?? null });
+    let response: Response;
+    try {
+      response = await fetch("/api/minor-access", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(patientId ? { patientId } : {}),
+      });
+    } catch {
+      setBusy(false);
+      setMessage("Could not save your agreement. Check your connection and try again.");
+      return;
+    }
+    const result = await response.json().catch(() => ({}));
     setBusy(false);
-    if (e) { setMessage(e.message); return; }
+    if (!response.ok) { setMessage(result.error ?? "Could not save your agreement."); return; }
     setChecked(false); refresh();
   };
 
