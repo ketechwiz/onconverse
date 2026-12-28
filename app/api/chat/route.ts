@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const sb = await supabaseServer();
   if (sb) {
     const { data: { user }, error: authError } = await sb.auth.getUser();
-    if (authError) return NextResponse.json({ error: "Could not verify account access." }, { status: 401 });
+    if (authError && authError.name !== "AuthSessionMissingError") return NextResponse.json({ error: "Could not verify account access." }, { status: 401 });
     if (user) {
       const { data: profile, error: profileError } = await sb.from("profiles").select("account_type").eq("user_id", user.id).maybeSingle();
       if (profileError) return NextResponse.json({ error: "Could not verify account access." }, { status: 503 });
