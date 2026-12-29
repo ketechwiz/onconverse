@@ -2,7 +2,7 @@
 // Panels for looking after one patient, shared by the physician and parent views.
 import { useEffect, useState } from "react";
 import { DictateButton } from "@/components/Voice";
-import { BookOpenCheck, Check, CheckCheck, Lock, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, Check, CheckCheck, ClipboardList, Lock, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { normValue, MEASURES } from "@/lib/quant";
 import { Dumbbells, TrendChart } from "@/components/charts";
@@ -101,6 +101,20 @@ export function Chats({ p, hiddenNote }: { p: Patient; hiddenNote: string }) {
   return (<div className="card"><h2>Conversations</h2>{p.convs.length ? <ul className="plain pconvs">{[...p.convs].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 15).map(cv => <li key={cv.id}>
     <button className="linkbtn" onClick={() => setOpen(o => (o === cv.id ? null : cv.id))}><MessageSquare size={14} />{cv.title || "Conversation"} <span className="muted">{new Date(cv.created_at).toLocaleDateString()}</span></button>
     {open === cv.id && <div className="pmsgs">{p.msgs.filter(m => m.conversation_id === cv.id).map(m => <div key={m.id} className={m.role}><b>{m.role === "user" ? (p.type === "adult" ? "Patient" : "Your child") : "Answer"}</b>{m.role === "user" ? <p>{m.content}</p> : <Md text={m.content} />}</div>)}</div>}</li>)}</ul> : <p className="muted">{hiddenNote}</p>}</div>);
+}
+
+export function PatientLogs({ p }: { p: Patient }) {
+    const logs = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at));
+    return (<div className="card"><h2><ClipboardList size={18} /> Patient Logs</h2>
+      <p className="muted">One AI-generated summary per saved conversation. Possible symptom cues are review prompts, not diagnoses or emergency alerts. The physician copy remains if the patient deletes the original chat. Check the source wording and follow your usual clinical workflow.</p>
+      {p.logsError && <p className="banner" role="alert">Could not load Patient Logs: {p.logsError}</p>}
+      {logs.length ? <ul className="plain pconvs">{logs.map(log => <li key={log.conversation_id}>
+        <div className="row" style={{ justifyContent: "space-between" }}><b>{log.conversation_title}</b><span className="muted">{new Date(log.last_message_at).toLocaleDateString()}</span></div>
+        <p>{log.summary}</p>
+        {!!log.signals.length && <ul className="plain flags">{log.signals.map((signal, i) => <li className="high" key={`${signal.type}-${i}`}><AlertTriangle size={13} />{signal.label}: “{signal.evidence}”</li>)}</ul>}
+        {log.analysis_status === "unavailable" && <p className="muted" role="status">AI review was unavailable for this log. Review the conversation directly; no symptom cue could be generated.</p>}
+      </li>)}</ul> : !p.logsError ? <p className="muted">{p.convs.length ? "Patient Logs are being prepared." : "No saved conversations yet."}</p> : null}
+    </div>);
 }
 
 /** The assistant review reads the patient's whole record that this physician may see: every conversation's report

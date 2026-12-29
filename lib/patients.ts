@@ -1,6 +1,6 @@
 "use client";
-// Loads what a parent or physician may see about linked patients. Row level security decides what comes back: for example a
-// parent of a teen gets no chats unless the teen shares them. The insights are simple, explainable rules over that data.
+// Loads linked-patient data under row-level security. Activity insights are explainable rules; physician Patient Logs are
+// separately stored AI-generated summaries visible only to the linked physician.
 import { supabase } from "@/lib/supabase/client";
 import { acrossSessions, MEASURES, normValue, type CheckIn } from "@/lib/quant";
 import { remoteSessions, toCheckin, toRetention, type CheckinRow, type CheckRowLite, type ConvRowLite, type MsgRowLite, type RetentionRow } from "@/lib/remote";
@@ -8,16 +8,32 @@ import type { Assignment, CareQ } from "@/components/CareTeam";
 import { TOPICS } from "@/lib/content";
 
 export interface PatientCtx { patient_id: string; author_id: string; kind: "physician" | "parent"; diagnosis: string | null; body: string; culture?: string | null; updated_at: string }
+export interface PatientLogSignal { type: "possible_severe_symptom"; label: "Possible severe symptom mentioned"; evidence: string }
+export interface PatientLog {
+  physician_id: string; patient_id: string; conversation_id: string; conversation_title: string; summary: string;
+  signals: PatientLogSignal[]; analysis_status: "complete" | "unavailable"; message_count: number;
+  last_message_at: string; created_at: string; updated_at: string;
+}
 export interface Patient {
   id: string; username: string | null; publicId: string | null; age: string | null; type: string; pseudonym: string | null;
   convs: ConvRowLite[]; msgs: MsgRowLite[]; checks: CheckRowLite[]; checkins: CheckinRow[]; retention: RetentionRow[];
-  assignments: Assignment[]; questions: CareQ[]; context: PatientCtx[]; shares?: boolean; linkedAt?: string;
+  assignments: Assignment[]; questions: CareQ[]; context: PatientCtx[]; logs: PatientLog[]; logsError: string | null; shares?: boolean; linkedAt?: string;
 }
 
 export async function loadPatients(ids: string[]): Promise<Patient[]> {
   const sb = supabase(); if (!sb || !ids.length) return [];
   const q = <T,>(p: PromiseLike<{ data: T[] | null }>) => p.then(r => r.data ?? []);
-  const [p, cv, m, k, ci, r, a, cq, cx] = await Promise.all([
+  const loadLogs = async () => {
+    const data: PatientLog[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data: page, error } = await sb.from("patient_logs").select("physician_id,patient_id,conversation_id,conversation_title,summary,signals,analysis_status,message_count,last_message_at,created_at,updated_at")
+        .in("patient_id", ids).order("last_message_at", { ascending: false }).order("patient_id").order("conversation_id").range(offset, offset + 999);
+      if (error) return { data, error: error.message };
+      data.push(...((page ?? []) as PatientLog[]));
+      if ((page ?? []).length < 1000) return { data, error: null };
+    }
+  };
+  const [p, cv, m, k, ci, r, a, cq, cx, logResult] = await Promise.all([
     q(sb.from("profiles").select("user_id,username,public_id,age_band,account_type,pseudonym").in("user_id", ids)),
     q(sb.from("conversations").select("user_id,id,title,created_at").in("user_id", ids).limit(3000)),
     q(sb.from("messages").select("user_id,id,conversation_id,role,content,report,created_at").in("user_id", ids).order("created_at").limit(8000)),
@@ -26,12 +42,13 @@ export async function loadPatients(ids: string[]): Promise<Patient[]> {
     q(sb.from("assignments").select("*").in("patient_id", ids).order("created_at", { ascending: false }).limit(2000)),
     q(sb.from("care_questions").select("*").in("patient_id", ids).order("created_at", { ascending: false }).limit(2000)),
     q(sb.from("patient_context").select("*").in("patient_id", ids)),
+    loadLogs(),
   ]);
   type P = { user_id: string; username: string | null; public_id: string | null; age_band: string | null; account_type: string; pseudonym: string | null };
   return ids.map(id => { const pr = (p as P[]).find(x => x.user_id === id); const by = <T extends { user_id?: string; patient_id?: string }>(rows: unknown[]) => (rows as T[]).filter(x => (x.user_id ?? x.patient_id) === id);
     return { id, username: pr?.username ?? null, publicId: pr?.public_id ?? null, age: pr?.age_band ?? null, type: pr?.account_type ?? "child", pseudonym: pr?.pseudonym ?? null,
       convs: by<ConvRowLite>(cv), msgs: by<MsgRowLite>(m), checks: by<CheckRowLite>(k), checkins: by<CheckinRow>(ci), retention: by<RetentionRow>(r),
-      assignments: by<Assignment>(a), questions: by<CareQ>(cq), context: by<PatientCtx>(cx) }; });
+      assignments: by<Assignment>(a), questions: by<CareQ>(cq), context: by<PatientCtx>(cx), logs: by<PatientLog>(logResult.data), logsError: logResult.error }; });
 }
 
 export function summarize(pt: Patient) {

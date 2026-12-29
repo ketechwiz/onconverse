@@ -3,6 +3,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile, Reply } from "./engine";
 import type { AdaptEvent, Memory, MemOp } from "./memory";
+import { analyzePatientLogs, type PatientLogInput } from "./patient-log-analysis";
+import { deidentify } from "./deidentify";
 
 const ID = /^[A-Za-z0-9-]{4,40}$/;
 const USER_TYPE: Record<string, string> = { child: "patient", caregiver: "caregiver", together: "together" };
@@ -11,6 +13,33 @@ const USER_TYPE: Record<string, string> = { child: "patient", caregiver: "caregi
 export const reportOf = (r: Reply) => ({ guidance: r.guidance, careQuestions: r.careQuestions, topic: r.topicId, signals: r.signals, config: r.config, configBefore: r.configBefore, plan: r.plan, events: (r.events ?? []).map(e => e.id), ops: r.ops, psych: r.psych, revise: r.revise,
   sources: r.sources, citations: r.citations, teachback: r.teachback ? { topic: r.teachback.topic, question: r.teachback.q.q } : null, trace: r.trace, metrics: r.metrics, coverage: r.coverage, adaptations: r.adaptations, safety: r.safety,
   model: r.model, versions: r.versions, latencyMs: r.latencyMs, lang: r.lang, mode: r.mode, resources: r.resources });
+
+async function savePatientLogs(sb: SupabaseClient, uid: string, inputs: PatientLogInput[]) {
+  if (!inputs.length) return;
+  const { data: links, error: linkError } = await sb.from("physician_links").select("physician_id").eq("patient_id", uid);
+  if (linkError) { console.error("Could not load linked physicians for Patient Logs:", linkError.message); return; }
+  if (!links?.length) return;
+  for (let start = 0; start < inputs.length; start += 8) {
+    const batch = inputs.slice(start, start + 8);
+    const analyses = await analyzePatientLogs(batch);
+    for (const [index, input] of batch.entries()) {
+      const analysis = analyses[index];
+      for (const link of links) {
+        const { error } = await sb.rpc("save_patient_log", {
+          p_physician_id: link.physician_id,
+          p_conversation_id: input.id,
+          p_conversation_title: deidentify(input.title ?? "Conversation").text.slice(0, 120),
+          p_summary: deidentify(analysis.summary).text.slice(0, 180),
+          p_signals: analysis.signals,
+          p_analysis_status: analysis.analysisStatus,
+          p_message_count: input.messages.length,
+          p_last_message_at: input.messages.at(-1)?.created_at ?? new Date().toISOString(),
+        });
+        if (error) console.error("Could not save Patient Log:", error.message);
+      }
+    }
+  }
+}
 
 const eventRow = (uid: string, conv: string | null, e: AdaptEvent) => ({ user_id: uid, id: e.id, conversation_id: conv, message_id: e.msg, ts: e.ts, parameter: e.param, prev: e.prev, next: e.next, scope: e.scope, trigger: e.trigger, evidence: e.evidence.slice(0, 200), rule: e.rule, component: e.component, status: e.status, reverses: e.reverses ?? null });
 function recordRows(uid: string, memory: Memory, ops: MemOp[]) {
@@ -27,6 +56,13 @@ export async function persistTurn(sb: SupabaseClient, uid: string, inp: { conver
     { user_id: uid, id: inp.userMessageId, conversation_id: conv, role: "user", content: inp.question.slice(0, 20000), report: null, created_at: reply.ts ?? now },
     { user_id: uid, id: reply.id, conversation_id: conv, role: "assistant", content: reply.text.slice(0, 20000), report: reportOf(reply), created_at: reply.ts ?? now },
   ], { onConflict: "user_id,id" });
+  const { data: conversationMessages, error: messagesError } = await sb.from("messages").select("role,content,created_at").eq("user_id", uid).eq("conversation_id", conv).order("created_at", { ascending: false }).limit(80);
+  if (messagesError) {
+    console.error("Could not load conversation messages for Patient Log:", messagesError.message);
+    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [{ role: "user", content: inp.question, created_at: reply.ts ?? now }] }]);
+  } else {
+    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [...(conversationMessages ?? [])].reverse().map(m => ({ role: m.role as "user" | "assistant", content: m.content, created_at: m.created_at })) }]);
+  }
   if (reply.events?.length) await sb.from("adaptation_events").upsert(reply.events.map(e => eventRow(uid, conv, e)), { onConflict: "user_id,id" });
   const recs = recordRows(uid, reply.memory, reply.ops ?? []); if (recs.length) await sb.from("memory_records").upsert(recs, { onConflict: "user_id,id" });
   if (reply.resources?.length) await sb.from("resource_matches").insert(reply.resources.map(r => ({ user_id: uid, org_id: /^[0-9a-f-]{36}$/.test(r.id) ? r.id : null, category: r.category })));
@@ -87,6 +123,9 @@ export async function persistImport(sb: SupabaseClient, uid: string, b: ImportBo
       .map((m, i) => ({ user_id: uid, id: m.id, conversation_id: c.id, role: m.role === "user" ? "user" : "assistant", content: m.text.slice(0, 20000), report: m.reply ? reportOf(m.reply) : null,
         created_at: m.reply?.ts ?? new Date(base(c) + i * 1000).toISOString() })));
     for (let i = 0; i < rows.length; i += 200) { const { error } = await sb.from("messages").upsert(rows.slice(i, i + 200), { onConflict: "user_id,id", ignoreDuplicates: true }); if (!error) n += Math.min(200, rows.length - i); }
+    const logInputs = convos.map(c => ({ id: c.id, title: c.title, messages: c.msgs.filter(m => m && typeof m.text === "string" && m.text.trim() && !(m.stopped && !m.reply))
+      .map(m => ({ role: m.role === "user" ? "user" as const : "assistant" as const, content: m.text, created_at: m.reply?.ts ?? c.ts })) }));
+    await savePatientLogs(sb, uid, logInputs);
   }
   const checks = (b.checks ?? []).filter(c => c && typeof c.correct === "boolean" && typeof c.ts === "string").slice(0, 2000);
   if (checks.length) {   // quick checks have no id of their own, so skip ones already saved (same question, same moment)

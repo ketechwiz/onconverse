@@ -7,12 +7,19 @@ import { AlertTriangle, ArrowLeft, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
+import { ensurePatientLogs } from "@/lib/patient-log-client";
 import { formatId } from "@/lib/roles";
-import { AiReview, Assignments, Chats, ContextEditor, Learned, PrivateNotes, Progress, Questions } from "@/components/PatientPanels";
+import { AiReview, Assignments, Chats, ContextEditor, Learned, PatientLogs, PrivateNotes, Progress, Questions } from "@/components/PatientPanels";
 
 export default function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const acct = useAccount(); const [p, setP] = useState<Patient | null | undefined>(undefined);
-  const load = useCallback(async () => { const [x] = await loadPatients([id]); setP(x && x.publicId ? x : null); }, [id]);
+  const [logError, setLogError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const [x] = await loadPatients([id]); setP(x && x.publicId ? x : null);
+    if (!x) return;
+    const result = await ensurePatientLogs([id]); setLogError(result.error);
+    if (result.created) { const [updated] = await loadPatients([id]); setP(updated && updated.publicId ? updated : null); }
+  }, [id]);
   useEffect(() => { if (acct.physician) load(); }, [acct.physician, load]);
   const [family, setFamily] = useState<{ username: string | null; public_id: string | null }[]>([]);
   useEffect(() => { const sb = supabase(); if (!sb || !acct.physician) return; (async () => {
@@ -40,5 +47,7 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
     <PrivateNotes patientId={p.id} />
     <Assignments p={p} canSend onSent={load} />
     <Questions p={p} canAnswer onAnswered={load} />
+    {logError && <p className="banner" role="alert">Patient Logs could not be prepared: {logError}</p>}
+    <PatientLogs p={p} />
     <Chats p={p} hiddenNote="No saved conversations yet." /></>);
 }

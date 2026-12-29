@@ -1,5 +1,5 @@
 "use client";
-// Physician home: linked patients (children and adults) with the signals worth a look, bulk add by ID, and bulk readings.
+// Physician home: linked-patient activity and Patient Log cues, bulk add by ID, and bulk readings.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CircleHelp, Clock, Send, Users } from "lucide-react";
@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { AddById, Outgoing, PendingLinks } from "@/components/Links";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
+import { ensurePatientLogs } from "@/lib/patient-log-client";
 import { formatId } from "@/lib/roles";
 import { TOPICS } from "@/lib/content";
 
@@ -14,9 +15,20 @@ const ago = (t: string | null) => { if (!t) return "never"; const d = (Date.now(
 export default function PhysicianHome() {
   const acct = useAccount(); const [pts, setPts] = useState<Patient[] | null>(null); const [tick, setTick] = useState(0); const [sel, setSel] = useState<string[]>([]); const [filter, setFilter] = useState("");
   const [bulk, setBulk] = useState({ title: "", body: "", topic: "" }); const [msg, setMsg] = useState<string | null>(null);
-  const load = useCallback(async () => { const sb = supabase(); if (!sb || !acct.user) return; const { data } = await sb.from("physician_links").select("patient_id").eq("physician_id", acct.user.id); setPts(await loadPatients(((data ?? []) as { patient_id: string }[]).map(x => x.patient_id))); }, [acct.user]);
+  const [logStatus, setLogStatus] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const sb = supabase(); if (!sb || !acct.user) return;
+    const { data } = await sb.from("physician_links").select("patient_id").eq("physician_id", acct.user.id);
+    const ids = ((data ?? []) as { patient_id: string }[]).map(x => x.patient_id);
+    setPts(await loadPatients(ids));
+    if (!ids.length) return;
+    setLogStatus("Preparing Patient Logs…");
+    const result = await ensurePatientLogs(ids);
+    if (result.error) setLogStatus(`Patient Logs could not be prepared: ${result.error}`);
+    else { if (result.created) setPts(await loadPatients(ids)); setLogStatus(null); }
+  }, [acct.user]);
   useEffect(() => { if (acct.physician) load(); }, [acct.physician, load, tick]);
-  const rows = useMemo(() => (pts ?? []).map(p => { const s = summarize(p); return { p, s, f: flags(p, s) }; }).sort((a, b) => b.f.filter(x => x.level === "high").length - a.f.filter(x => x.level === "high").length || b.f.length - a.f.length), [pts]);
+  const rows = useMemo(() => (pts ?? []).map(p => { const s = summarize(p); const latestLog = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))[0]; return { p, s, f: flags(p, s), latestLog }; }).sort((a, b) => b.f.filter(x => x.level === "high").length - a.f.filter(x => x.level === "high").length || b.f.length - a.f.length), [pts]);
   if (!acct.loaded) return null;
   if (!acct.signedIn) return <><h1>Physician sign-in</h1><p><Link href="/account">Sign in or create a physician account</Link>.</p></>;
   if (!acct.physician) return <><div className="eyebrow">Physician</div><h1>Setting up your physician account</h1><div className="callout"><Clock size={15} /> Your account is being set up. Sign out and back in to load the physician tools.</div><p><Link href="/chat">Open the information chat</Link></p></>;
@@ -34,11 +46,14 @@ export default function PhysicianHome() {
     <div className="card"><h2>Add patients</h2><AddById kind="physician" onDone={() => setTick(t => t + 1)} /><Outgoing refresh={tick} /></div>
     <div className="card"><div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}><h2 style={{ margin: 0 }}><Users size={18} /> Patients</h2><input type="search" placeholder="Filter by username or ID" value={filter} onChange={e => setFilter(e.target.value)} style={{ maxWidth: 240 }} /></div>
       {pts === null ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No patients yet. Add them by ID above; each patient (or their parent) accepts the request.</p> :
-      <div className="wrap"><table className="ptable"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={sel.length === shown.length && shown.length > 0} onChange={e => setSel(e.target.checked ? shown.map(r => r.p.id) : [])} /></th><th>Patient</th><th>Age</th><th>Last active</th><th>Worry</th><th>Confusion</th><th>Checks right</th><th>Remembered</th><th>Signals</th></tr></thead>
-        <tbody>{shown.map(({ p, s, f }) => <tr key={p.id}><td><input type="checkbox" aria-label={`Select ${p.username}`} checked={sel.includes(p.id)} onChange={e => setSel(x => e.target.checked ? [...x, p.id] : x.filter(y => y !== p.id))} /></td>
+      <div className="wrap"><table className="ptable"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={sel.length === shown.length && shown.length > 0} onChange={e => setSel(e.target.checked ? shown.map(r => r.p.id) : [])} /></th><th>Patient</th><th>Age</th><th>Last active</th><th>Worry</th><th>Confusion</th><th>Checks right</th><th>Remembered</th><th>Latest Patient Log</th><th>Signals</th></tr></thead>
+        <tbody>{shown.map(({ p, s, f, latestLog }) => <tr key={p.id}><td><input type="checkbox" aria-label={`Select ${p.username}`} checked={sel.includes(p.id)} onChange={e => setSel(x => e.target.checked ? [...x, p.id] : x.filter(y => y !== p.id))} /></td>
           <td><Link href={`/physician/${p.id}`}><b>{p.username ?? "patient"}</b></Link><div className="muted">ID {formatId(p.publicId)}</div></td><td>{p.type === "adult" ? "Adult" : p.age ?? "–"}</td><td>{ago(s.lastActive)}</td>
           <td>{s.latest("worry") ?? "–"}</td><td>{s.latest("confusion") ?? "–"}</td><td>{s.x.accuracy.pct == null ? "–" : `${s.x.accuracy.pct}%`}</td><td>{s.x.retention.pct == null ? "–" : `${s.x.retention.pct}%`}</td>
+          <td>{latestLog ? <Link href={`/physician/${p.id}`} title={latestLog.summary}>{latestLog.summary}</Link> : <span className="muted">{p.convs.length ? "Preparing…" : "No logs"}</span>}
+            {!!latestLog?.signals.length && <ul className="plain flags">{latestLog.signals.map((signal, i) => <li className="high" key={`${signal.type}-${i}`}><AlertTriangle size={12} />{signal.label}</li>)}</ul>}</td>
           <td>{f.length ? <ul className="plain flags">{f.slice(0, 3).map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={12} />}{x.text}</li>)}</ul> : <span className="muted">none</span>}</td></tr>)}</tbody></table></div>}</div>
+    {logStatus && <p className={logStatus.startsWith("Patient Logs could not") ? "banner" : "muted"} role={logStatus.startsWith("Patient Logs could not") ? "alert" : "status"}>{logStatus}</p>}
     {sel.length > 0 && <div className="card"><h2><Send size={17} /> Send a reading to {sel.length} selected patient{sel.length > 1 ? "s" : ""}</h2>
       <label htmlFor="bt">Title</label><input id="bt" type="text" maxLength={120} value={bulk.title} onChange={e => setBulk({ ...bulk, title: e.target.value })} />
       <label htmlFor="btopic">Link to an explainer (optional)</label><select id="btopic" value={bulk.topic} onChange={e => setBulk({ ...bulk, topic: e.target.value })}><option value="">None</option>{TOPICS.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
