@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackPatientLog, parsePatientLogAnalysis, type PatientLogInput } from "@/lib/patient-log-analysis";
+import { collectPatientLogSignals, fallbackPatientLog, parsePatientLogAnalysis, type PatientLogInput } from "@/lib/patient-log-analysis";
 
 const input: PatientLogInput = {
   id: "conv-1234",
@@ -31,5 +31,23 @@ describe("patient log analysis parsing", () => {
       signals: [],
       analysisStatus: "unavailable",
     });
+  });
+
+  it("collects and deduplicates only recorded communication and safety signals", () => {
+    const detailed: PatientLogInput = {
+      ...input,
+      messages: [
+        ...input.messages,
+        { role: "assistant", content: "Answer", report: { signals: ["CONFUSED", "CONFUSED", "NOT_A_SIGNAL"], safety: "INDIVIDUAL_ADVICE_REDIRECT" } },
+      ],
+    };
+    expect(collectPatientLogSignals(detailed)).toEqual([
+      { type: "communication_need", label: "Asked for clarification", evidence: "CONFUSED" },
+      {
+        type: "individual_medical_question",
+        label: "Individualized medical advice question routed to care team",
+        evidence: "INDIVIDUAL_ADVICE_REDIRECT",
+      },
+    ]);
   });
 });

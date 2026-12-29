@@ -6,7 +6,7 @@ import { AlertTriangle, CircleHelp, Clock, Send, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { AddById, Outgoing, PendingLinks } from "@/components/Links";
-import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
+import { flags, loadPatients, patientLogSignalLevel, patientLogSignalPriority, patientLogSignalText, summarize, type Patient } from "@/lib/patients";
 import { ensurePatientLogs } from "@/lib/patient-log-client";
 import { formatId } from "@/lib/roles";
 import { TOPICS } from "@/lib/content";
@@ -51,7 +51,12 @@ export default function PhysicianHome() {
           <td><Link href={`/physician/${p.id}`}><b>{p.username ?? "patient"}</b></Link><div className="muted">ID {formatId(p.publicId)}</div></td><td>{p.type === "adult" ? "Adult" : p.age ?? "–"}</td><td>{ago(s.lastActive)}</td>
           <td>{s.latest("worry") ?? "–"}</td><td>{s.latest("confusion") ?? "–"}</td><td>{s.x.accuracy.pct == null ? "–" : `${s.x.accuracy.pct}%`}</td><td>{s.x.retention.pct == null ? "–" : `${s.x.retention.pct}%`}</td>
           <td>{latestLog ? <Link href={`/physician/${p.id}`} title={latestLog.summary}>{latestLog.summary}</Link> : <span className="muted">{p.convs.length ? "Preparing…" : "No logs"}</span>}
-            {!!latestLog?.signals.length && <ul className="plain flags">{latestLog.signals.map((signal, i) => <li className="high" key={`${signal.type}-${i}`}><AlertTriangle size={12} />{signal.label}</li>)}</ul>}</td>
+            {!!latestLog?.signals.length && <ul className="plain flags">{[...latestLog.signals]
+              .sort((a, b) => patientLogSignalPriority(a) - patientLogSignalPriority(b))
+              .slice(0, 3).map((signal, i) => <li className={patientLogSignalLevel(signal)} key={`${signal.type}-${i}`}>
+                {patientLogSignalLevel(signal) === "high" && <AlertTriangle size={12} />}{patientLogSignalText(signal)}
+              </li>)}
+              {latestLog.signals.length > 3 && <li className="muted">+{latestLog.signals.length - 3} more signals</li>}</ul>}</td>
           <td>{f.length ? <ul className="plain flags">{f.slice(0, 3).map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={12} />}{x.text}</li>)}</ul> : <span className="muted">none</span>}</td></tr>)}</tbody></table></div>}</div>
     {logStatus && <p className={logStatus.startsWith("Patient Logs could not") ? "banner" : "muted"} role={logStatus.startsWith("Patient Logs could not") ? "alert" : "status"}>{logStatus}</p>}
     {sel.length > 0 && <div className="card"><h2><Send size={17} /> Send a reading to {sel.length} selected patient{sel.length > 1 ? "s" : ""}</h2>

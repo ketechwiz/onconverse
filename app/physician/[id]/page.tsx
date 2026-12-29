@@ -41,6 +41,7 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
       <div><span><Users size={12} /> Family</span><b className="small">{p.type === "adult" ? "Adult patient" : family.length ? family.map(x => `${x.username ?? "parent"} (${formatId(x.public_id)})`).join(", ") : "No parent connected"}</b></div>
     </div>
     {f.length > 0 && <div className="card"><h2>Signals</h2><ul className="plain flags big">{f.map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={14} />}{x.text}</li>)}</ul><p className="muted">Simple rules over the patient&apos;s check-ins and activity, not a clinical assessment.</p></div>}
+    <PatientLogs p={p} />
     <Progress s={s} />
     <div className="dashgrid"><Learned s={s} /><AiReview p={p} s={s} /></div>
     <ContextEditor patientId={p.id} kind="physician" mine={p.context.find(c => c.author_id === acct.user?.id)} others={p.context.filter(c => c.author_id !== acct.user?.id)} onSaved={load} />
@@ -48,6 +49,5 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
     <Assignments p={p} canSend onSent={load} />
     <Questions p={p} canAnswer onAnswered={load} />
     {logError && <p className="banner" role="alert">Patient Logs could not be prepared: {logError}</p>}
-    <PatientLogs p={p} />
     <Chats p={p} hiddenNote="No saved conversations yet." /></>);
 }

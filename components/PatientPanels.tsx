@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { DictateButton } from "@/components/Voice";
 import { AlertTriangle, BookOpenCheck, Check, CheckCheck, ClipboardList, Lock, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { normValue, MEASURES } from "@/lib/quant";
+import { norm, normValue, MEASURES } from "@/lib/quant";
 import { Dumbbells, TrendChart } from "@/components/charts";
 import Md from "@/components/Md";
 import { TOPICS } from "@/lib/content";
+import type { Signal } from "@/lib/memory";
 import { expectedSeconds, READ_LABEL } from "@/lib/roles";
-import type { Patient, PatientCtx } from "@/lib/patients";
+import { patientLogSignalLevel, patientLogSignalText, type Patient, type PatientCtx } from "@/lib/patients";
 import type { summarize } from "@/lib/patients";
 
 type Sum = ReturnType<typeof summarize>;
@@ -104,17 +105,120 @@ export function Chats({ p, hiddenNote }: { p: Patient; hiddenNote: string }) {
 }
 
 export function PatientLogs({ p }: { p: Patient }) {
-    const logs = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at));
-    return (<div className="card"><h2><ClipboardList size={18} /> Patient Logs</h2>
-      <p className="muted">One AI-generated summary per saved conversation. Possible symptom cues are review prompts, not diagnoses or emergency alerts. The physician copy remains if the patient deletes the original chat. Check the source wording and follow your usual clinical workflow.</p>
-      {p.logsError && <p className="banner" role="alert">Could not load Patient Logs: {p.logsError}</p>}
-      {logs.length ? <ul className="plain pconvs">{logs.map(log => <li key={log.conversation_id}>
+  const logs = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at));
+  const groupByConversation = <T,>(rows: T[], key: (row: T) => string | null) => {
+    const grouped = new Map<string, T[]>();
+    for (const row of rows) {
+      const id = key(row);
+      if (id) {
+        const group = grouped.get(id);
+        if (group) group.push(row);
+        else grouped.set(id, [row]);
+      }
+    }
+    return grouped;
+  };
+  const messagesByConversation = groupByConversation(p.msgs, message => message.conversation_id);
+  const checkinsByConversation = groupByConversation(p.checkins, checkin => checkin.conversation_id);
+  const checksByConversation = groupByConversation(p.checks, check => check.conversation_id);
+  const retentionByConversation = groupByConversation(p.retention, check => check.asked_conversation);
+  for (const rows of messagesByConversation.values()) rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const rows of checkinsByConversation.values()) rows.sort((a, b) => a.ts.localeCompare(b.ts));
+  for (const rows of checksByConversation.values()) rows.sort((a, b) => a.ts.localeCompare(b.ts));
+  const signalLabels: Record<Signal, string> = {
+    CONFUSED: "Asked for clarification",
+    SIMPLER: "Asked for simpler wording",
+    MORE_DETAIL: "Asked for more detail",
+    SHORTER: "Asked for a shorter answer",
+    LONGER: "Asked for a longer answer",
+    UNDERSTOOD: "Said they understood",
+    WANTS_EXAMPLE: "Asked for an example",
+    WANTS_STEPS: "Asked for steps",
+  };
+  const isSignal = (value: unknown): value is Signal =>
+    typeof value === "string" && Object.prototype.hasOwnProperty.call(signalLabels, value);
+
+  return (<div className="card"><h2><ClipboardList size={18} /> Patient Logs</h2>
+    <p className="muted">A concise recollection for each saved conversation, with the source messages and recorded context available below. Possible symptom cues are review prompts, not diagnoses or emergency alerts. Self-reported check-ins are not validated clinical measures. Check the source wording and follow your usual clinical workflow.</p>
+    {p.logsError && <p className="banner" role="alert">Could not load Patient Logs: {p.logsError}</p>}
+    {logs.length ? <ul className="plain pconvs">{logs.map(log => {
+      const messages = messagesByConversation.get(log.conversation_id) ?? [];
+      const patientMessages = messages.filter(message => message.role === "user");
+      const reports = messages.filter(message => message.role === "assistant" && message.report)
+        .map(message => message.report!);
+      const topics = [...new Set(reports.flatMap(report => typeof report.topic === "string" ? [report.topic] : []))]
+        .map(id => TOPICS.find(topic => topic.id === id)?.title ?? id);
+      const learningSignals = [...new Set([
+        ...log.signals.filter(signal => signal.type === "communication_need").map(signal => signal.label),
+        ...reports.flatMap(report => Array.isArray(report.signals)
+          ? report.signals.filter(isSignal).map(signal => signalLabels[signal]) : []),
+      ])];
+      const feelings = [...new Set(reports.flatMap(report => {
+        const psych = report.psych;
+        return psych && typeof psych === "object" && "expressed" in psych && psych.expressed === true
+          && "type" in psych && typeof psych.type === "string" ? [psych.type] : [];
+      }))];
+      const checkins = checkinsByConversation.get(log.conversation_id) ?? [];
+      const checks = checksByConversation.get(log.conversation_id) ?? [];
+      const retentionChecks = (retentionByConversation.get(log.conversation_id) ?? []).filter(check => check.correct != null);
+      const checkinValues = MEASURES.map(measure => ({
+        label: measure.label,
+        points: checkins.flatMap(checkin => {
+          const value = checkin[measure.id];
+          return value == null ? [] : [{ phase: checkin.phase, value: norm(value, checkin.scale) }];
+        }),
+      })).filter(measure => measure.points.length);
+      const highWorry = Math.max(0, ...checkinValues.find(item => item.label === "Worry")?.points.map(point => point.value) ?? []);
+      const highConfusion = Math.max(0, ...checkinValues.find(item => item.label === "Confusion")?.points.map(point => point.value) ?? []);
+      const missedByTopic = new Map<string, number>();
+      for (const check of checks) if (!check.correct) missedByTopic.set(check.topic, (missedByTopic.get(check.topic) ?? 0) + 1);
+      const firstMessageAt = messages[0]?.created_at;
+      const lastMessageAt = messages.at(-1)?.created_at;
+      const duration = firstMessageAt && lastMessageAt
+        ? Math.max(0, Math.round((Date.parse(lastMessageAt) - Date.parse(firstMessageAt)) / 60000))
+        : null;
+      const highlights: { text: string; level: "high" | "watch" | "ok" }[] = [
+        ...log.signals.map(signal => ({ text: patientLogSignalText(signal, true), level: patientLogSignalLevel(signal) })),
+        ...(highWorry >= 75 ? [{ text: `Self-reported worry reached ${highWorry}/100`, level: "high" as const }] : []),
+        ...(highConfusion >= 60 ? [{ text: `Self-reported confusion reached ${highConfusion}/100`, level: "watch" as const }] : []),
+        ...[...missedByTopic].filter(([, count]) => count >= 2).map(([topicId, count]) => ({
+          text: `Missed quick checks on ${TOPICS.find(topic => topic.id === topicId)?.title ?? topicId} ${count} times`, level: "watch" as const,
+        })),
+      ];
+      return <li key={log.conversation_id}>
         <div className="row" style={{ justifyContent: "space-between" }}><b>{log.conversation_title}</b><span className="muted">{new Date(log.last_message_at).toLocaleDateString()}</span></div>
-        <p>{log.summary}</p>
-        {!!log.signals.length && <ul className="plain flags">{log.signals.map((signal, i) => <li className="high" key={`${signal.type}-${i}`}><AlertTriangle size={13} />{signal.label}: “{signal.evidence}”</li>)}</ul>}
-        {log.analysis_status === "unavailable" && <p className="muted" role="status">AI review was unavailable for this log. Review the conversation directly; no symptom cue could be generated.</p>}
-      </li>)}</ul> : !p.logsError ? <p className="muted">{p.convs.length ? "Patient Logs are being prepared." : "No saved conversations yet."}</p> : null}
-    </div>);
+        <p><b>Recollection:</b> {log.summary}</p>
+        {highlights.length > 0
+          ? <ul className="plain flags">{highlights.map((highlight, i) => <li className={highlight.level} key={`${i}-${highlight.text}`}>{highlight.level === "high" && <AlertTriangle size={13} />}{highlight.text}</li>)}</ul>
+          : <p className="muted">No flagged signals in this log.</p>}
+        {log.analysis_status === "unavailable" && <p className="muted" role="status">AI review was unavailable for this log. Review the conversation directly; no AI symptom cue was generated.</p>}
+        <details className="patient-log-details">
+          <summary>Expand conversation details</summary>
+          <div className="p-log-detail">
+            <p className="muted">{log.message_count} messages analyzed · {patientMessages.length} patient messages loaded{duration != null ? ` · ${duration} min` : ""} · Last active {new Date(log.last_message_at).toLocaleString()}</p>
+            {topics.length > 0 && <p><b>Topics:</b> {topics.join(", ")}</p>}
+            {learningSignals.length > 0 && <><h3>Learning and communication signals</h3><ul>{learningSignals.map(signal => <li key={signal}>{signal}</li>)}</ul></>}
+            {feelings.length > 0 && <p><b>Feelings explicitly mentioned:</b> {feelings.join(", ")}</p>}
+            {checkinValues.length > 0 && <><h3>Self-reported check-ins</h3><ul>{checkinValues.map(item =>
+              <li key={item.label}><b>{item.label}:</b> {item.points.map(point =>
+                `${point.phase === "pre" ? "Start" : point.phase === "post" ? "End" : "During"} ${point.value}/100`).join(" · ")}</li>)}</ul>
+              <p className="muted">Values are normalized from the patient or caregiver&apos;s own check-in scale; they are not validated clinical measures.</p></>}
+            {checks.length > 0 && <><h3>Quick check results</h3><ul>{checks.map(check =>
+              <li key={check.message_id ?? `${check.ts}-${check.question}`}><b>{check.correct ? "Correct" : "Missed"}:</b> {check.question}</li>)}</ul></>}
+            {retentionChecks.length > 0 && <><h3>Later recall</h3><ul>{retentionChecks.map(check =>
+              <li key={check.id}><b>{check.correct ? "Remembered" : "Missed"}:</b> {check.question}</li>)}</ul></>}
+            {messages.length > 0 ? <details>
+              <summary>Read conversation ({messages.length} messages)</summary>
+              <div className="pmsgs">{messages.map(message => <div key={message.id} className={message.role}>
+                <b>{message.role === "user" ? "Patient" : "Answer"}</b>
+                {message.role === "user" ? <p>{message.content}</p> : <Md text={message.content} />}
+              </div>)}</div>
+            </details> : <p className="muted">Conversation messages are not available in the loaded record.</p>}
+          </div>
+        </details>
+      </li>;
+    })}</ul> : !p.logsError ? <p className="muted">{p.convs.length ? "Patient Logs are being prepared." : "No saved conversations yet."}</p> : null}
+  </div>);
 }
 
 /** The assistant review reads the patient's whole record that this physician may see: every conversation's report

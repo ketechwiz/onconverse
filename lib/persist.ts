@@ -56,12 +56,17 @@ export async function persistTurn(sb: SupabaseClient, uid: string, inp: { conver
     { user_id: uid, id: inp.userMessageId, conversation_id: conv, role: "user", content: inp.question.slice(0, 20000), report: null, created_at: reply.ts ?? now },
     { user_id: uid, id: reply.id, conversation_id: conv, role: "assistant", content: reply.text.slice(0, 20000), report: reportOf(reply), created_at: reply.ts ?? now },
   ], { onConflict: "user_id,id" });
-  const { data: conversationMessages, error: messagesError } = await sb.from("messages").select("role,content,created_at").eq("user_id", uid).eq("conversation_id", conv).order("created_at", { ascending: false }).limit(80);
+  const { data: conversationMessages, error: messagesError } = await sb.from("messages").select("role,content,created_at,report").eq("user_id", uid).eq("conversation_id", conv).order("created_at", { ascending: false }).limit(80);
   if (messagesError) {
     console.error("Could not load conversation messages for Patient Log:", messagesError.message);
-    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [{ role: "user", content: inp.question, created_at: reply.ts ?? now }] }]);
+    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [
+      { role: "user", content: inp.question, created_at: reply.ts ?? now },
+      { role: "assistant", content: reply.text, created_at: reply.ts ?? now, report: reportOf(reply) },
+    ] }]);
   } else {
-    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [...(conversationMessages ?? [])].reverse().map(m => ({ role: m.role as "user" | "assistant", content: m.content, created_at: m.created_at })) }]);
+    await savePatientLogs(sb, uid, [{ id: conv, title: inp.title, messages: [...(conversationMessages ?? [])].reverse().map(m => ({
+      role: m.role as "user" | "assistant", content: m.content, created_at: m.created_at, report: m.report,
+    })) }]);
   }
   if (reply.events?.length) await sb.from("adaptation_events").upsert(reply.events.map(e => eventRow(uid, conv, e)), { onConflict: "user_id,id" });
   const recs = recordRows(uid, reply.memory, reply.ops ?? []); if (recs.length) await sb.from("memory_records").upsert(recs, { onConflict: "user_id,id" });
@@ -124,7 +129,7 @@ export async function persistImport(sb: SupabaseClient, uid: string, b: ImportBo
         created_at: m.reply?.ts ?? new Date(base(c) + i * 1000).toISOString() })));
     for (let i = 0; i < rows.length; i += 200) { const { error } = await sb.from("messages").upsert(rows.slice(i, i + 200), { onConflict: "user_id,id", ignoreDuplicates: true }); if (!error) n += Math.min(200, rows.length - i); }
     const logInputs = convos.map(c => ({ id: c.id, title: c.title, messages: c.msgs.filter(m => m && typeof m.text === "string" && m.text.trim() && !(m.stopped && !m.reply))
-      .map(m => ({ role: m.role === "user" ? "user" as const : "assistant" as const, content: m.text, created_at: m.reply?.ts ?? c.ts })) }));
+      .map(m => ({ role: m.role === "user" ? "user" as const : "assistant" as const, content: m.text, created_at: m.reply?.ts ?? c.ts, report: m.reply ? reportOf(m.reply) : null })) }));
     await savePatientLogs(sb, uid, logInputs);
   }
   const checks = (b.checks ?? []).filter(c => c && typeof c.correct === "boolean" && typeof c.ts === "string").slice(0, 2000);

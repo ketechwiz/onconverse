@@ -8,10 +8,26 @@ import type { Assignment, CareQ } from "@/components/CareTeam";
 import { TOPICS } from "@/lib/content";
 
 export interface PatientCtx { patient_id: string; author_id: string; kind: "physician" | "parent"; diagnosis: string | null; body: string; culture?: string | null; updated_at: string }
-export interface PatientLogSignal { type: "possible_severe_symptom"; label: "Possible severe symptom mentioned"; evidence: string }
+export type PatientLogSignal =
+  | { type: "possible_severe_symptom"; label: "Possible severe symptom mentioned"; evidence: string }
+  | { type: "communication_need"; label: string; evidence: string }
+  | { type: "individual_medical_question"; label: "Individualized medical advice question routed to care team"; evidence: "INDIVIDUAL_ADVICE_REDIRECT" };
+export const patientLogSignalLevel = (signal: PatientLogSignal): "high" | "watch" | "ok" => {
+  if (signal.type === "possible_severe_symptom") return "high";
+  if (signal.type === "individual_medical_question" || signal.evidence === "CONFUSED" || signal.evidence === "SIMPLER") return "watch";
+  return "ok";
+};
+export const patientLogSignalPriority = (signal: PatientLogSignal) => {
+  if (signal.type === "possible_severe_symptom") return 0;
+  if (signal.type === "individual_medical_question") return 1;
+  if (signal.evidence === "CONFUSED" || signal.evidence === "SIMPLER") return 2;
+  return 3;
+};
+export const patientLogSignalText = (signal: PatientLogSignal, includeEvidence = false) =>
+  signal.type === "possible_severe_symptom" && includeEvidence ? `${signal.label}: “${signal.evidence}”` : signal.label;
 export interface PatientLog {
   physician_id: string; patient_id: string; conversation_id: string; conversation_title: string; summary: string;
-  signals: PatientLogSignal[]; analysis_status: "complete" | "unavailable"; message_count: number;
+  signals: PatientLogSignal[]; signals_version: number; analysis_status: "complete" | "unavailable"; message_count: number;
   last_message_at: string; created_at: string; updated_at: string;
 }
 export interface Patient {
@@ -26,7 +42,7 @@ export async function loadPatients(ids: string[]): Promise<Patient[]> {
   const loadLogs = async () => {
     const data: PatientLog[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data: page, error } = await sb.from("patient_logs").select("physician_id,patient_id,conversation_id,conversation_title,summary,signals,analysis_status,message_count,last_message_at,created_at,updated_at")
+      const { data: page, error } = await sb.from("patient_logs").select("physician_id,patient_id,conversation_id,conversation_title,summary,signals,signals_version,analysis_status,message_count,last_message_at,created_at,updated_at")
         .in("patient_id", ids).order("last_message_at", { ascending: false }).order("patient_id").order("conversation_id").range(offset, offset + 999);
       if (error) return { data, error: error.message };
       data.push(...((page ?? []) as PatientLog[]));
