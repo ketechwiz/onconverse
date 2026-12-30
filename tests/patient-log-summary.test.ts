@@ -26,7 +26,31 @@ describe("physician patient-log summary", () => {
       "Reported increase", "Explicit concern", "Care-team follow-up", "Learning support",
     ]);
     expect(result[1].detail).toContain("scared");
+    expect(result.every(bullet => bullet.level !== "high")).toBe(true);
     expect(result.every(bullet => bullet.detail.trim().split(/\s+/).length <= 10)).toBe(true);
+  });
+
+  it("puts a stored possible symptom cue first and distinguishes it from non-emergency review signals", () => {
+    const result = summarizePatientLog({
+      logs: [{
+        conversation_id: "conv1",
+        conversation_title: "Recent conversation",
+        last_message_at: "2026-12-02T10:00:00Z",
+        signals: [{ type: "possible_severe_symptom", label: "Possible severe symptom mentioned", evidence: "I feel short of breath when walking upstairs" }],
+      }],
+      messages: [],
+      checkins: [],
+      checks: [],
+      conversations: [],
+      questions: [],
+    });
+
+    expect(result[0]).toMatchObject({
+      label: "Possible symptom cue",
+      detail: "“I feel short of breath when walking upstairs”",
+      level: "high",
+      source: "Recent conversation",
+    });
   });
 
   it("does not imply concern or change when none is explicitly recorded", () => {
@@ -53,6 +77,6 @@ describe("physician patient-log summary", () => {
       conversations: [],
       questions: [],
     });
-    expect(result).toEqual([{ label: "Explicit concern", detail: "Explicitly expressed fear." }]);
+    expect(result).toEqual([{ label: "Explicit concern", detail: "Explicitly expressed fear.", level: "watch" }]);
   });
 });

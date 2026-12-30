@@ -38,9 +38,12 @@ export function PatientLogSummary({ p }: { p: Patient }) {
   return (<div className="card"><h2><ClipboardList size={18} /> Patient Log summary</h2>
     {bullets.length
       ? <ul className="plain patient-log-summary">{bullets.map((bullet, index) =>
-        <li key={`${bullet.label}-${index}`}><b>{bullet.label}:</b> {bullet.detail}</li>)}</ul>
+        <li className={`patient-log-summary-item ${bullet.level}`} key={`${bullet.label}-${index}`}>
+          {bullet.level === "high" && <AlertTriangle size={14} role="img" aria-label="Review prompt" />}
+          <span><b>{bullet.label}:</b> {bullet.detail}{bullet.source && <small className="muted"> · {bullet.source}</small>}</span>
+        </li>)}</ul>
       : <p className="muted">No specific concerns, rising worry, or follow-up needs are recorded in the available check-ins and conversations.</p>}
-    <p className="muted">Brief recap of stated messages and recorded check-ins; not a diagnosis or alert.</p>
+    <p className="muted">Review prompts reflect recorded wording, not a diagnosis or emergency alert. Check the source conversation and use clinical judgment.</p>
   </div>);
 }
 
@@ -211,8 +214,8 @@ export function PatientLogs({ p }: { p: Patient }) {
         <div className="row" style={{ justifyContent: "space-between" }}><b>{log.conversation_title}</b><span className="muted">{new Date(log.last_message_at).toLocaleDateString()}</span></div>
         <p><b>Recollection:</b> {log.summary}</p>
         {highlights.length > 0
-          ? <ul className="plain flags">{highlights.map((highlight, i) => <li className={highlight.level} key={`${i}-${highlight.text}`}>{highlight.level === "high" && <AlertTriangle size={13} />}{highlight.text}</li>)}</ul>
-          : <p className="muted">No flagged signals in this log.</p>}
+          ? <><h3>Recorded signals</h3><ul className="plain flags">{highlights.map((highlight, i) => <li className={highlight.level} key={`${i}-${highlight.text}`}>{highlight.level === "high" && <AlertTriangle size={13} />}{highlight.text}</li>)}</ul></>
+          : <p className="muted">No stored signal cues for this conversation.</p>}
         {log.analysis_status === "unavailable" && <p className="muted" role="status">AI review was unavailable for this log. Review the conversation directly; no AI symptom cue was generated.</p>}
         <details className="patient-log-details">
           <summary>Expand conversation details</summary>

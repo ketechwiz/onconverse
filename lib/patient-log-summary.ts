@@ -2,10 +2,15 @@ import { TOPICS } from "./content";
 import { readEmotion } from "./psych";
 import type { PatientLogSignal } from "./patients";
 
-export interface PatientLogSummaryBullet { label: string; detail: string }
+export interface PatientLogSummaryBullet {
+  label: string;
+  detail: string;
+  level: "high" | "watch" | "ok";
+  source?: string;
+}
 
 export interface PatientLogSummaryInput {
-  logs: { conversation_id: string; signals: PatientLogSignal[] }[];
+  logs: { conversation_id: string; signals: PatientLogSignal[]; conversation_title?: string; last_message_at?: string }[];
   messages: { conversation_id: string; role: "user" | "assistant"; content: string; created_at: string; report?: Record<string, unknown> | null }[];
   checkins: { conversation_id: string | null; ts: string; who: "child" | "caregiver"; scale: 4 | 10; worry: number | null }[];
   checks: { topic: string; correct: boolean }[];
@@ -35,6 +40,17 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     topicsByConversation.set(message.conversation_id, topics);
   }
 
+  const possibleSymptom = input.logs.flatMap(log => log.signals
+    .filter((signal): signal is Extract<PatientLogSignal, { type: "possible_severe_symptom" }> => signal.type === "possible_severe_symptom")
+    .map(signal => ({ log, signal })))
+    .sort((a, b) => (b.log.last_message_at ?? "").localeCompare(a.log.last_message_at ?? ""))[0];
+  if (possibleSymptom) bullets.push({
+    label: "Possible symptom cue",
+    detail: `“${shortWords(possibleSymptom.signal.evidence, 10)}”`,
+    level: "high",
+    source: possibleSymptom.log.conversation_title,
+  });
+
   const worryGroups = new Map<string, typeof input.checkins>();
   for (const checkin of input.checkins) {
     if (!checkin.conversation_id || checkin.worry == null) continue;
@@ -56,13 +72,13 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     const title = topic ?? conversationTitles.get(worryIncrease.conversationId);
     const during = title ? ` during ${shortWords(title, 3)}` : "";
     const reporter = worryIncrease.who === "caregiver" ? "caregiver" : "patient";
-    bullets.push({ label: "Reported increase", detail: shortWords(`Worry rose ${worryIncrease.increase}/100 in ${reporter} check-ins${during}.`) });
+    bullets.push({ label: "Reported increase", detail: shortWords(`Worry rose ${worryIncrease.increase}/100 in ${reporter} check-ins${during}.`), level: "watch" });
   } else {
     const latestWorry = [...input.checkins].filter(checkin => checkin.worry != null).sort((a, b) => b.ts.localeCompare(a.ts))[0];
     const value = latestWorry?.worry == null ? null : Math.round((latestWorry.worry / latestWorry.scale) * 100);
     if (latestWorry && value != null && value >= 75) {
       const reporter = latestWorry.who === "caregiver" ? "Caregiver" : "Patient";
-      bullets.push({ label: "High reported worry", detail: shortWords(`Latest ${reporter.toLowerCase()} check-in reported worry at ${value}/100.`) });
+      bullets.push({ label: "High reported worry", detail: shortWords(`Latest ${reporter.toLowerCase()} check-in reported worry at ${value}/100.`), level: "watch" });
     }
   }
 
@@ -76,6 +92,7 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     bullets.push({
       label: ["fear", "uncertainty"].includes(explicitConcern.emotion.type ?? "") ? "Explicit concern" : "Explicit feeling",
       detail: `“${quote}”${topic ? ` during ${shortWords(topic, 2)} discussion` : ""}`,
+      level: "watch",
     });
   } else {
     const storedFeeling = input.logs.flatMap(log => log.signals
@@ -86,6 +103,7 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
       bullets.push({
         label: ["fear", "uncertainty"].includes(storedFeeling.signal.evidence) ? "Explicit concern" : "Explicit feeling",
         detail: shortWords(`Explicitly expressed ${storedFeeling.signal.evidence}${topic ? ` during ${shortWords(topic, 2)} discussion` : ""}.`),
+        level: "watch",
       });
     }
   }
@@ -95,6 +113,7 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     bullets.push({
       label: "Care-team follow-up",
       detail: shortWords(`${openQuestions} patient question${openQuestions === 1 ? " still awaits" : "s still await"} a reply.`),
+      level: "watch",
     });
   }
 
@@ -119,7 +138,11 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     const request = clarificationConversations && simplerConversations
       ? "Asked for clarification or simpler wording"
       : simplerConversations ? "Asked for simpler wording" : "Asked for clarification";
-    bullets.push({ label: "Learning support", detail: shortWords(`${request} in ${affectedConversations} conversation${affectedConversations === 1 ? "" : "s"}.`) });
+    bullets.push({
+      label: "Learning support",
+      detail: shortWords(`${request} in ${affectedConversations} conversation${affectedConversations === 1 ? "" : "s"}.`),
+      level: affectedConversations >= 2 ? "watch" : "ok",
+    });
   }
 
   const missedByTopic = new Map<string, number>();
@@ -128,6 +151,7 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
   if (repeatedMiss) bullets.push({
     label: "Quick checks",
     detail: shortWords(`Missed ${topicTitle(repeatedMiss[0])} quick checks ${repeatedMiss[1]} times.`),
+    level: "watch",
   });
 
   if (bullets.length < 4) {
@@ -141,6 +165,7 @@ export function summarizePatientLog(input: PatientLogSummaryInput): PatientLogSu
     if (mostDiscussed) bullets.push({
       label: "Topic focus",
       detail: shortWords(`Discussed ${topicTitle(mostDiscussed[0])} in ${mostDiscussed[1].size} conversation${mostDiscussed[1].size === 1 ? "" : "s"}.`),
+      level: "ok",
     });
   }
   return bullets.slice(0, 4);

@@ -6,10 +6,11 @@ import { AlertTriangle, CircleHelp, Clock, Send, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { AddById, Outgoing, PendingLinks } from "@/components/Links";
-import { flags, loadPatients, patientLogSignalLevel, patientLogSignalPriority, patientLogSignalText, summarize, type Patient } from "@/lib/patients";
+import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { ensurePatientLogs } from "@/lib/patient-log-client";
 import { formatId } from "@/lib/roles";
 import { TOPICS } from "@/lib/content";
+import { summarizePatientLog } from "@/lib/patient-log-summary";
 
 const ago = (t: string | null) => { if (!t) return "never"; const d = (Date.now() - +new Date(t)) / 864e5; return d < 1 ? "today" : d < 2 ? "yesterday" : `${Math.round(d)} days ago`; };
 export default function PhysicianHome() {
@@ -28,7 +29,19 @@ export default function PhysicianHome() {
     else { if (result.created) setPts(await loadPatients(ids)); setLogStatus(null); }
   }, [acct.user]);
   useEffect(() => { if (acct.physician) load(); }, [acct.physician, load, tick]);
-  const rows = useMemo(() => (pts ?? []).map(p => { const s = summarize(p); const latestLog = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))[0]; return { p, s, f: flags(p, s), latestLog }; }).sort((a, b) => b.f.filter(x => x.level === "high").length - a.f.filter(x => x.level === "high").length || b.f.length - a.f.length), [pts]);
+  const rows = useMemo(() => (pts ?? []).map(p => {
+    const s = summarize(p);
+    const latestLog = [...p.logs].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))[0];
+    const logSummary = summarizePatientLog({
+      logs: p.logs,
+      messages: p.msgs,
+      checkins: p.checkins,
+      checks: p.checks,
+      conversations: p.convs,
+      questions: p.questions,
+    });
+    return { p, s, f: flags(p, s), latestLog, logSummary };
+  }).sort((a, b) => b.f.filter(x => x.level === "high").length - a.f.filter(x => x.level === "high").length || b.f.length - a.f.length), [pts]);
   if (!acct.loaded) return null;
   if (!acct.signedIn) return <><h1>Physician sign-in</h1><p><Link href="/account">Sign in or create a physician account</Link>.</p></>;
   if (!acct.physician) return <><div className="eyebrow">Physician</div><h1>Setting up your physician account</h1><div className="callout"><Clock size={15} /> Your account is being set up. Sign out and back in to load the physician tools.</div><p><Link href="/chat">Open the information chat</Link></p></>;
@@ -46,17 +59,17 @@ export default function PhysicianHome() {
     <div className="card"><h2>Add patients</h2><AddById kind="physician" onDone={() => setTick(t => t + 1)} /><Outgoing refresh={tick} /></div>
     <div className="card"><div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}><h2 style={{ margin: 0 }}><Users size={18} /> Patients</h2><input type="search" placeholder="Filter by username or ID" value={filter} onChange={e => setFilter(e.target.value)} style={{ maxWidth: 240 }} /></div>
       {pts === null ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No patients yet. Add them by ID above; each patient (or their parent) accepts the request.</p> :
-      <div className="wrap"><table className="ptable"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={sel.length === shown.length && shown.length > 0} onChange={e => setSel(e.target.checked ? shown.map(r => r.p.id) : [])} /></th><th>Patient</th><th>Age</th><th>Last active</th><th>Worry</th><th>Confusion</th><th>Checks right</th><th>Remembered</th><th>Latest Patient Log</th><th>Signals</th></tr></thead>
-        <tbody>{shown.map(({ p, s, f, latestLog }) => <tr key={p.id}><td><input type="checkbox" aria-label={`Select ${p.username}`} checked={sel.includes(p.id)} onChange={e => setSel(x => e.target.checked ? [...x, p.id] : x.filter(y => y !== p.id))} /></td>
+      <div className="wrap"><table className="ptable"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={sel.length === shown.length && shown.length > 0} onChange={e => setSel(e.target.checked ? shown.map(r => r.p.id) : [])} /></th><th>Patient</th><th>Age</th><th>Last active</th><th>Worry</th><th>Confusion</th><th>Checks right</th><th>Remembered</th><th>Patient Log summary</th><th>Signals</th></tr></thead>
+        <tbody>{shown.map(({ p, s, f, latestLog, logSummary }) => <tr key={p.id}><td><input type="checkbox" aria-label={`Select ${p.username}`} checked={sel.includes(p.id)} onChange={e => setSel(x => e.target.checked ? [...x, p.id] : x.filter(y => y !== p.id))} /></td>
           <td><Link href={`/physician/${p.id}`}><b>{p.username ?? "patient"}</b></Link><div className="muted">ID {formatId(p.publicId)}</div></td><td>{p.type === "adult" ? "Adult" : p.age ?? "–"}</td><td>{ago(s.lastActive)}</td>
           <td>{s.latest("worry") ?? "–"}</td><td>{s.latest("confusion") ?? "–"}</td><td>{s.x.accuracy.pct == null ? "–" : `${s.x.accuracy.pct}%`}</td><td>{s.x.retention.pct == null ? "–" : `${s.x.retention.pct}%`}</td>
-          <td>{latestLog ? <Link href={`/physician/${p.id}`} title={latestLog.summary}>{latestLog.summary}</Link> : <span className="muted">{p.convs.length ? "Preparing…" : "No logs"}</span>}
-            {!!latestLog?.signals.length && <ul className="plain flags">{[...latestLog.signals]
-              .sort((a, b) => patientLogSignalPriority(a) - patientLogSignalPriority(b))
-              .slice(0, 3).map((signal, i) => <li className={patientLogSignalLevel(signal)} key={`${signal.type}-${i}`}>
-                {patientLogSignalLevel(signal) === "high" && <AlertTriangle size={12} />}{patientLogSignalText(signal)}
-              </li>)}
-              {latestLog.signals.length > 3 && <li className="muted">+{latestLog.signals.length - 3} more signals</li>}</ul>}</td>
+          <td>{latestLog && <Link href={`/physician/${p.id}`} title={latestLog.summary} className="muted">{latestLog.summary}</Link>}
+            {logSummary.length
+              ? <ul className="plain flags patient-log-summary compact">{logSummary.slice(0, 2).map((bullet, i) => <li className={`patient-log-summary-item ${bullet.level}`} key={`${bullet.label}-${i}`}>
+                {bullet.level === "high" && <AlertTriangle size={12} role="img" aria-label="Review prompt" />}
+                <span><b>{bullet.label}:</b> {bullet.detail}</span>
+              </li>)}</ul>
+              : <span className="muted">{p.convs.length ? "Preparing…" : "No logs"}</span>}</td>
           <td>{f.length ? <ul className="plain flags">{f.slice(0, 3).map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={12} />}{x.text}</li>)}</ul> : <span className="muted">none</span>}</td></tr>)}</tbody></table></div>}</div>
     {logStatus && <p className={logStatus.startsWith("Patient Logs could not") ? "banner" : "muted"} role={logStatus.startsWith("Patient Logs could not") ? "alert" : "status"}>{logStatus}</p>}
     {sel.length > 0 && <div className="card"><h2><Send size={17} /> Send a reading to {sel.length} selected patient{sel.length > 1 ? "s" : ""}</h2>
