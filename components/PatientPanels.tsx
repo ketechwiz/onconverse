@@ -16,6 +16,15 @@ import type { summarize } from "@/lib/patients";
 
 type Sum = ReturnType<typeof summarize>;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const FEELING_TEXT: Record<string, string> = {
+  fear: "Fear",
+  confusion: "Confusion",
+  frustration: "Frustration",
+  sadness: "Sadness",
+  curiosity: "Curiosity",
+  embarrassment: "Embarrassment",
+  uncertainty: "Uncertainty",
+};
 
 export function Progress({ s }: { s: Sum }) {
   const latest = [...s.sessions].filter(x => MEASURES.some(m => x.self[m.id].n)).sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))[0];
@@ -210,24 +219,31 @@ export function PatientLogs({ p }: { p: Patient }) {
           text: `Missed quick checks on ${TOPICS.find(topic => topic.id === topicId)?.title ?? topicId} ${count} times`, level: "watch" as const,
         })),
       ];
+      const symptomSignals = log.signals.filter(signal => signal.type === "possible_severe_symptom");
+      const routedQuestions = log.signals.some(signal => signal.type === "individual_medical_question");
+      const recentCheckinText = checkinValues.map(item =>
+        `${item.label}: ${item.points.map(point =>
+          `${point.phase === "pre" ? "Start" : point.phase === "post" ? "End" : "During"} ${point.value}/100`).join(", ")}`).join("; ");
       return <li key={log.conversation_id}>
         <div className="row" style={{ justifyContent: "space-between" }}><b>{log.conversation_title}</b><span className="muted">{new Date(log.last_message_at).toLocaleDateString()}</span></div>
         <p><b>Recollection:</b> {log.summary}</p>
         {highlights.length > 0
-          ? <><h3>Recorded signals</h3><ul className="plain flags">{highlights.map((highlight, i) => <li className={highlight.level} key={`${i}-${highlight.text}`}>{highlight.level === "high" && <AlertTriangle size={13} />}{highlight.text}</li>)}</ul></>
-          : <p className="muted">No stored signal cues for this conversation.</p>}
+          ? <div className="patient-log-cues"><h3>Review cues</h3><ul className="plain flags">{highlights.map((highlight, i) => <li className={highlight.level} key={`${i}-${highlight.text}`}>{highlight.level === "high" && <AlertTriangle size={13} />}{highlight.text}</li>)}</ul></div>
+          : <p className="muted">No review cues for this conversation.</p>}
         {log.analysis_status === "unavailable" && <p className="muted" role="status">AI review was unavailable for this log. Review the conversation directly; no AI symptom cue was generated.</p>}
         <details className="patient-log-details">
-          <summary>Expand conversation details</summary>
+          <summary>View detailed evidence and context</summary>
           <div className="p-log-detail">
-            <p className="muted">{log.message_count} messages analyzed · {patientMessages.length} patient messages loaded{duration != null ? ` · ${duration} min` : ""} · Last active {new Date(log.last_message_at).toLocaleString()}</p>
-            {topics.length > 0 && <p><b>Topics:</b> {topics.join(", ")}</p>}
-            {learningSignals.length > 0 && <><h3>Learning and communication signals</h3><ul>{learningSignals.map(signal => <li key={signal}>{signal}</li>)}</ul></>}
-            {feelings.length > 0 && <p><b>Feelings explicitly mentioned:</b> {feelings.join(", ")}</p>}
-            {checkinValues.length > 0 && <><h3>Self-reported check-ins</h3><ul>{checkinValues.map(item =>
-              <li key={item.label}><b>{item.label}:</b> {item.points.map(point =>
-                `${point.phase === "pre" ? "Start" : point.phase === "post" ? "End" : "During"} ${point.value}/100`).join(" · ")}</li>)}</ul>
-              <p className="muted">Values are normalized from the patient or caregiver&apos;s own check-in scale; they are not validated clinical measures.</p></>}
+            <div className="patient-log-meta"><span><b>{log.message_count}</b> messages analyzed</span><span><b>{patientMessages.length}</b> patient messages</span>{duration != null && <span><b>{duration}</b> min observed</span>}<span>Last active <b>{new Date(log.last_message_at).toLocaleString()}</b></span></div>
+            {topics.length > 0 && <p><b>Topics discussed:</b> {topics.join(", ")}</p>}
+            {symptomSignals.length > 0 && <><h3>Possible symptom review cues</h3><ul>{symptomSignals.map(signal =>
+              signal.type === "possible_severe_symptom" && <li key={signal.evidence}><b>Potentially severe symptom mentioned:</b> “{signal.evidence}”</li>)}</ul><p className="muted">These are exact patient wording review prompts, not diagnoses or severity assessments.</p></>}
+            {learningSignals.length > 0 && <><h3>Communication needs</h3><ul>{learningSignals.map(signal =>
+              <li key={signal}>{signal}</li>)}</ul></>}
+            {feelings.length > 0 && <><h3>Feelings explicitly stated</h3><ul>{[...new Set(feelings)].map(feeling => <li key={feeling}>{FEELING_TEXT[feeling] ?? feeling}</li>)}</ul></>}
+            {routedQuestions && <><h3>Care-team routing</h3><p>An individualized medical advice question was routed to the care team in this conversation.</p></>}
+            {checkinValues.length > 0 && <><h3>Self-reported check-ins</h3><p>{recentCheckinText}</p>
+              <p className="muted">Start, during, and end values are normalized from the patient or caregiver&apos;s own scale; they are not validated clinical measures.</p></>}
             {checks.length > 0 && <><h3>Quick check results</h3><ul>{checks.map(check =>
               <li key={check.message_id ?? `${check.ts}-${check.question}`}><b>{check.correct ? "Correct" : "Missed"}:</b> {check.question}</li>)}</ul></>}
             {retentionChecks.length > 0 && <><h3>Later recall</h3><ul>{retentionChecks.map(check =>

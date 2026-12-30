@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if ((data ?? []).length < 1000) break;
   }
   const existingByKey = new Map(existing.map(row => [`${row.patient_id}|${row.conversation_id}`, row]));
-  const have = new Set(existing.filter(row => row.signals_version >= 2).map(row => `${row.patient_id}|${row.conversation_id}`));
+  const have = new Set(existing.filter(row => row.signals_version >= 3).map(row => `${row.patient_id}|${row.conversation_id}`));
   const candidates: (PatientLogInput & { patientId: string; createdAt: string })[] = [];
 
   for (const patientId of patientIds) {
@@ -62,13 +62,16 @@ export async function POST(req: Request) {
         role: message.role as "user" | "assistant", content: message.content, created_at: message.created_at, report: message.report,
       }));
     }
-    const fresh = batch.filter(item => !existingByKey.has(`${item.patientId}|${item.id}`));
+    const fresh = batch.filter(item => {
+      const old = existingByKey.get(`${item.patientId}|${item.id}`);
+      return !old || old.signals_version < 3;
+    });
     const analyses = await analyzePatientLogs(fresh);
     const freshIndex = new Map(fresh.map((item, index) => [`${item.patientId}|${item.id}`, index]));
     const rows = batch.map(item => {
       const key = `${item.patientId}|${item.id}`;
       const old = existingByKey.get(key);
-      const analysis = old
+      const analysis = old && old.signals_version >= 3
         ? { summary: old.summary, analysisStatus: old.analysis_status, signals: collectPatientLogSignals(item, old.signals.filter(signal => signal.type === "possible_severe_symptom")) }
         : analyses[freshIndex.get(key)!];
       return {
@@ -76,9 +79,9 @@ export async function POST(req: Request) {
         patient_id: item.patientId,
         conversation_id: item.id,
         conversation_title: deidentify(item.title ?? "Conversation").text.slice(0, 120),
-        summary: deidentify(analysis.summary).text.slice(0, 180),
+        summary: deidentify(analysis.summary).text.slice(0, 600),
         signals: analysis.signals,
-        signals_version: 2,
+        signals_version: 3,
         analysis_status: old?.analysis_status ?? analysis.analysisStatus,
         message_count: old?.message_count ?? item.messages.length,
         last_message_at: item.messages.at(-1)?.created_at ?? item.createdAt,

@@ -11,6 +11,16 @@ const input: PatientLogInput = {
 };
 
 describe("patient log analysis parsing", () => {
+  it("accepts a detailed summary up to 600 characters", () => {
+    const summary = "Described shortness of breath while walking across a room. Symptoms began this week and are affecting daily movement. Asked whether it was safe to continue activity.";
+    const result = parsePatientLogAnalysis(JSON.stringify({
+      conversationId: input.id,
+      summary,
+      possibleSevereSymptomEvidence: ["get out of breath walking across the room"],
+    }), input);
+    expect(result?.summary).toBe(summary);
+  });
+
   it("accepts a one-line summary and only exact evidence from a patient message", () => {
     const result = parsePatientLogAnalysis(JSON.stringify({
       conversationId: input.id,
