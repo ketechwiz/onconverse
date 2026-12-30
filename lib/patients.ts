@@ -6,20 +6,23 @@ import { acrossSessions, MEASURES, normValue, type CheckIn } from "@/lib/quant";
 import { remoteSessions, toCheckin, toRetention, type CheckinRow, type CheckRowLite, type ConvRowLite, type MsgRowLite, type RetentionRow } from "@/lib/remote";
 import type { Assignment, CareQ } from "@/components/CareTeam";
 import { TOPICS } from "@/lib/content";
+import type { Emotion } from "@/lib/psych";
 
 export interface PatientCtx { patient_id: string; author_id: string; kind: "physician" | "parent"; diagnosis: string | null; body: string; culture?: string | null; updated_at: string }
 export type PatientLogSignal =
   | { type: "possible_severe_symptom"; label: "Possible severe symptom mentioned"; evidence: string }
   | { type: "communication_need"; label: string; evidence: string }
+  | { type: "explicit_feeling"; label: string; evidence: Emotion }
   | { type: "individual_medical_question"; label: "Individualized medical advice question routed to care team"; evidence: "INDIVIDUAL_ADVICE_REDIRECT" };
 export const patientLogSignalLevel = (signal: PatientLogSignal): "high" | "watch" | "ok" => {
   if (signal.type === "possible_severe_symptom") return "high";
-  if (signal.type === "individual_medical_question" || signal.evidence === "CONFUSED" || signal.evidence === "SIMPLER") return "watch";
+  if (signal.type === "individual_medical_question" || signal.type === "explicit_feeling" || signal.evidence === "CONFUSED" || signal.evidence === "SIMPLER") return "watch";
   return "ok";
 };
 export const patientLogSignalPriority = (signal: PatientLogSignal) => {
   if (signal.type === "possible_severe_symptom") return 0;
   if (signal.type === "individual_medical_question") return 1;
+  if (signal.type === "explicit_feeling") return 2;
   if (signal.evidence === "CONFUSED" || signal.evidence === "SIMPLER") return 2;
   return 3;
 };

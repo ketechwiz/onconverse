@@ -9,11 +9,12 @@ import { useAccount } from "@/lib/account";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { ensurePatientLogs } from "@/lib/patient-log-client";
 import { formatId } from "@/lib/roles";
-import { AiReview, Assignments, Chats, ContextEditor, Learned, PatientLogs, PrivateNotes, Progress, Questions } from "@/components/PatientPanels";
+import { AiReview, Assignments, Chats, ContextEditor, Learned, PatientLogSummary, PatientLogs, PrivateNotes, Progress, Questions } from "@/components/PatientPanels";
 
 export default function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const acct = useAccount(); const [p, setP] = useState<Patient | null | undefined>(undefined);
   const [logError, setLogError] = useState<string | null>(null);
+  const [insightTab, setInsightTab] = useState<"reports" | "logs">("reports");
   const load = useCallback(async () => {
     const [x] = await loadPatients([id]); setP(x && x.publicId ? x : null);
     if (!x) return;
@@ -41,13 +42,18 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
       <div><span><Users size={12} /> Family</span><b className="small">{p.type === "adult" ? "Adult patient" : family.length ? family.map(x => `${x.username ?? "parent"} (${formatId(x.public_id)})`).join(", ") : "No parent connected"}</b></div>
     </div>
     {f.length > 0 && <div className="card"><h2>Signals</h2><ul className="plain flags big">{f.map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={14} />}{x.text}</li>)}</ul><p className="muted">Simple rules over the patient&apos;s check-ins and activity, not a clinical assessment.</p></div>}
-    <PatientLogs p={p} />
     <Progress s={s} />
-    <div className="dashgrid"><Learned s={s} /><AiReview p={p} s={s} /></div>
+    <PatientLogSummary p={p} />
+    <div className="rtabs" role="tablist" aria-label="Patient reports and logs">
+      <button id="reports-tab" role="tab" aria-selected={insightTab === "reports"} aria-controls="reports-panel" className={insightTab === "reports" ? "on" : ""} onClick={() => setInsightTab("reports")}>Reports</button>
+      <button id="logs-tab" role="tab" aria-selected={insightTab === "logs"} aria-controls="logs-panel" className={insightTab === "logs" ? "on" : ""} onClick={() => setInsightTab("logs")}>Patient Logs</button>
+    </div>
+    <div id="reports-panel" role="tabpanel" aria-labelledby="reports-tab" hidden={insightTab !== "reports"}><div className="dashgrid"><Learned s={s} /><AiReview p={p} s={s} /></div></div>
+    <div id="logs-panel" role="tabpanel" aria-labelledby="logs-tab" hidden={insightTab !== "logs"}><PatientLogs p={p} /></div>
+    {logError && <p className="banner" role="alert">Patient Logs could not be prepared: {logError}</p>}
     <ContextEditor patientId={p.id} kind="physician" mine={p.context.find(c => c.author_id === acct.user?.id)} others={p.context.filter(c => c.author_id !== acct.user?.id)} onSaved={load} />
     <PrivateNotes patientId={p.id} />
     <Assignments p={p} canSend onSent={load} />
     <Questions p={p} canAnswer onAnswered={load} />
-    {logError && <p className="banner" role="alert">Patient Logs could not be prepared: {logError}</p>}
     <Chats p={p} hiddenNote="No saved conversations yet." /></>);
 }

@@ -2,10 +2,12 @@ import { generate, pickLLM } from "./llm";
 import type { Turn } from "./llm";
 import { deidentify } from "./deidentify";
 import type { Signal } from "./memory";
+import type { Emotion } from "./psych";
 
 export type PatientLogSignal =
   | { type: "possible_severe_symptom"; label: "Possible severe symptom mentioned"; evidence: string }
   | { type: "communication_need"; label: string; evidence: Signal }
+  | { type: "explicit_feeling"; label: string; evidence: Emotion }
   | { type: "individual_medical_question"; label: "Individualized medical advice question routed to care team"; evidence: "INDIVIDUAL_ADVICE_REDIRECT" };
 
 export interface PatientLogAnalysis {
@@ -32,9 +34,22 @@ const COMMUNICATION_LABELS: Record<Signal, string> = {
   WANTS_EXAMPLE: "Asked for an example",
   WANTS_STEPS: "Asked for steps",
 };
+const FEELING_LABELS: Record<Emotion, string> = {
+  fear: "Explicitly expressed fear",
+  confusion: "Explicitly expressed confusion",
+  frustration: "Explicitly expressed frustration",
+  sadness: "Explicitly expressed sadness",
+  curiosity: "Explicitly expressed curiosity",
+  embarrassment: "Explicitly expressed embarrassment",
+  uncertainty: "Explicitly expressed uncertainty",
+};
 
 function isSignal(value: unknown): value is Signal {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(COMMUNICATION_LABELS, value);
+}
+
+function isEmotion(value: unknown): value is Emotion {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(FEELING_LABELS, value);
 }
 
 export function collectPatientLogSignals(input: PatientLogInput, symptomSignals: PatientLogSignal[] = []): PatientLogSignal[] {
@@ -50,6 +65,12 @@ export function collectPatientLogSignals(input: PatientLogInput, symptomSignals:
         signals.push({ type: "communication_need", label: COMMUNICATION_LABELS[value], evidence: value });
       }
     }
+    const psych = report.psych;
+    if (psych && typeof psych === "object" && "expressed" in psych && psych.expressed === true
+      && "type" in psych && isEmotion(psych.type) && !seen.has(`explicit_feeling:${psych.type}`)) {
+      seen.add(`explicit_feeling:${psych.type}`);
+      signals.push({ type: "explicit_feeling", label: FEELING_LABELS[psych.type], evidence: psych.type });
+    }
     if (report.safety === "INDIVIDUAL_ADVICE_REDIRECT" && !seen.has("individual_medical_question:INDIVIDUAL_ADVICE_REDIRECT")) {
       seen.add("individual_medical_question:INDIVIDUAL_ADVICE_REDIRECT");
       signals.push({
@@ -59,7 +80,7 @@ export function collectPatientLogSignals(input: PatientLogInput, symptomSignals:
       });
     }
   }
-  return signals.slice(0, 16);
+  return signals.slice(0, 24);
 }
 
 const withStoredSignals = (inputs: PatientLogInput[], analyses: PatientLogAnalysis[]) =>

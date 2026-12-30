@@ -38,11 +38,16 @@ describe("patient log analysis parsing", () => {
       ...input,
       messages: [
         ...input.messages,
-        { role: "assistant", content: "Answer", report: { signals: ["CONFUSED", "CONFUSED", "NOT_A_SIGNAL"], safety: "INDIVIDUAL_ADVICE_REDIRECT" } },
+        { role: "assistant", content: "Answer", report: {
+          signals: ["CONFUSED", "CONFUSED", "NOT_A_SIGNAL"],
+          psych: { expressed: true, type: "fear" },
+          safety: "INDIVIDUAL_ADVICE_REDIRECT",
+        } },
       ],
     };
     expect(collectPatientLogSignals(detailed)).toEqual([
       { type: "communication_need", label: "Asked for clarification", evidence: "CONFUSED" },
+      { type: "explicit_feeling", label: "Explicitly expressed fear", evidence: "fear" },
       {
         type: "individual_medical_question",
         label: "Individualized medical advice question routed to care team",

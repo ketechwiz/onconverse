@@ -9,6 +9,7 @@ import { Dumbbells, TrendChart } from "@/components/charts";
 import Md from "@/components/Md";
 import { TOPICS } from "@/lib/content";
 import type { Signal } from "@/lib/memory";
+import { summarizePatientLog } from "@/lib/patient-log-summary";
 import { expectedSeconds, READ_LABEL } from "@/lib/roles";
 import { patientLogSignalLevel, patientLogSignalText, type Patient, type PatientCtx } from "@/lib/patients";
 import type { summarize } from "@/lib/patients";
@@ -23,6 +24,24 @@ export function Progress({ s }: { s: Sum }) {
       <div><b>{s.x.retention.pct == null ? "n/a" : `${s.x.retention.pct}%`}</b><span>Remembered later ({s.x.retention.k}/{s.x.retention.n})</span></div><div><b>{s.x.turnsToUnderstand.mean ?? "n/a"}</b><span>Answers until it clicked</span></div><div><b>{s.checkins.length}</b><span>Check-ins</span></div></div>
     <div className="qgrid">{latest ? <div><h3>Latest conversation: start to end</h3><Dumbbells rows={MEASURES.map(m => ({ id: m.id, label: m.label, first: latest.self[m.id].first, last: latest.self[m.id].last, better: m.better }))} /></div> : <p className="muted">No check-ins yet.</p>}
       {s.x.sessions > 1 && <div><h3>Across conversations</h3><TrendChart xLabel="conversation" series={MEASURES.map(m => ({ id: m.id, label: m.label, points: s.x.change[m.id].bySession }))} /></div>}</div></div>);
+}
+
+export function PatientLogSummary({ p }: { p: Patient }) {
+  const bullets = summarizePatientLog({
+    logs: p.logs,
+    messages: p.msgs,
+    checkins: p.checkins,
+    checks: p.checks,
+    conversations: p.convs,
+    questions: p.questions,
+  });
+  return (<div className="card"><h2><ClipboardList size={18} /> Patient Log summary</h2>
+    {bullets.length
+      ? <ul className="plain patient-log-summary">{bullets.map((bullet, index) =>
+        <li key={`${bullet.label}-${index}`}><b>{bullet.label}:</b> {bullet.detail}</li>)}</ul>
+      : <p className="muted">No specific concerns, rising worry, or follow-up needs are recorded in the available check-ins and conversations.</p>}
+    <p className="muted">Brief recap of stated messages and recorded check-ins; not a diagnosis or alert.</p>
+  </div>);
 }
 
 export function Learned({ s }: { s: Sum }) {
@@ -153,11 +172,14 @@ export function PatientLogs({ p }: { p: Patient }) {
         ...reports.flatMap(report => Array.isArray(report.signals)
           ? report.signals.filter(isSignal).map(signal => signalLabels[signal]) : []),
       ])];
-      const feelings = [...new Set(reports.flatMap(report => {
-        const psych = report.psych;
-        return psych && typeof psych === "object" && "expressed" in psych && psych.expressed === true
-          && "type" in psych && typeof psych.type === "string" ? [psych.type] : [];
-      }))];
+      const feelings = [...new Set([
+        ...reports.flatMap(report => {
+          const psych = report.psych;
+          return psych && typeof psych === "object" && "expressed" in psych && psych.expressed === true
+            && "type" in psych && typeof psych.type === "string" ? [psych.type] : [];
+        }),
+        ...log.signals.filter(signal => signal.type === "explicit_feeling").map(signal => signal.evidence),
+      ])];
       const checkins = checkinsByConversation.get(log.conversation_id) ?? [];
       const checks = checksByConversation.get(log.conversation_id) ?? [];
       const retentionChecks = (retentionByConversation.get(log.conversation_id) ?? []).filter(check => check.correct != null);

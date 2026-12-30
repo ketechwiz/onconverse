@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if ((data ?? []).length < 1000) break;
   }
   const existingByKey = new Map(existing.map(row => [`${row.patient_id}|${row.conversation_id}`, row]));
-  const have = new Set(existing.filter(row => row.signals_version >= 1).map(row => `${row.patient_id}|${row.conversation_id}`));
+  const have = new Set(existing.filter(row => row.signals_version >= 2).map(row => `${row.patient_id}|${row.conversation_id}`));
   const candidates: (PatientLogInput & { patientId: string; createdAt: string })[] = [];
 
   for (const patientId of patientIds) {
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
         conversation_title: deidentify(item.title ?? "Conversation").text.slice(0, 120),
         summary: deidentify(analysis.summary).text.slice(0, 180),
         signals: analysis.signals,
-        signals_version: 1,
+        signals_version: 2,
         analysis_status: old?.analysis_status ?? analysis.analysisStatus,
         message_count: old?.message_count ?? item.messages.length,
         last_message_at: item.messages.at(-1)?.created_at ?? item.createdAt,
