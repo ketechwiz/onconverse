@@ -29,12 +29,13 @@ export default function Dashboard() {
   if (acct.signedIn && !["child", "adult"].includes(acct.mode)) return <p className="muted">Opening your dashboard…</p>;
   const young = acct.mode !== "adult" && (profile.age === "3-5" || profile.age === "6-8");
   if (young) return (<>
-    <h1 className="younghi">Hi there! 👋</h1>
-    <div className="bigtiles"><Link href="/chat" className="bt t1" onClick={() => { try { localStorage.setItem("onc.voicemode", "true"); } catch {} }}><Mic size={44} /><span>Talk to me</span></Link>
-      <Link href="/chat" className="bt t2" onClick={() => { try { localStorage.setItem("onc.voicemode", "false"); } catch {} }}><MessageCircle size={44} /><span>Type a question</span></Link>
-      <Link href="/anatomy" className="bt t3"><Bone size={44} /><span>My body</span></Link><Link href="/words" className="bt t4"><BookOpen size={44} /><span>Big words</span></Link></div>
+    <div className="eyebrow">Your space</div><h1 className="younghi">What would you like to do?</h1>
+    <p className="kid-prompt">Choose one way to ask, or explore a topic.</p>
+    <div className="bigtiles"><Link href="/chat" className="bt t1" onClick={() => { try { localStorage.setItem("onc.voicemode", "true"); } catch {} }}><Mic size={32} /><span>Ask by talking</span></Link>
+      <Link href="/chat" className="bt t2" onClick={() => { try { localStorage.setItem("onc.voicemode", "false"); } catch {} }}><MessageCircle size={32} /><span>Ask by typing</span></Link></div>
+    <nav className="kidlearn" aria-label="Explore topics"><Link href="/anatomy"><Bone size={18} />My body</Link><Link href="/words"><BookOpen size={18} />Big words</Link></nav>
     <PendingLinks /><CareTeamCard young />
-    {x.accuracy.n > 0 && <div className="card"><h2>Your stars</h2><p className="stars">{"⭐".repeat(Math.min(20, x.accuracy.k))}</p><p>You got {x.accuracy.k} quick questions right!</p></div>}</>);
+    {x.accuracy.n > 0 && <p className="kid-progress" role="status">You got {x.accuracy.k} quick {x.accuracy.k === 1 ? "question" : "questions"} right.</p>}</>);
   const hr = new Date().getHours(); const hello = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const plan = profile.topics; const finished = plan.filter(id => done[id]).length;
   const move = (i: number, d: number) => { const a = [...plan]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setProfile({ ...profile, topics: a }); };
