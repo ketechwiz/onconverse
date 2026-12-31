@@ -10,10 +10,11 @@ import { BadgeCheck, Check, Clock, CloudOff, Copy, LogOut, Plus, RefreshCw, Tras
 import { useSync } from "@/components/SyncProvider";
 import { supabase } from "@/lib/supabase/client";
 import { SHARE_KEY, shareHistory } from "@/lib/research";
-import { useAccount, refreshAccount } from "@/lib/account";
+import { useAccount, refreshAccount, type DefaultChatMode } from "@/lib/account";
 import { useChat } from "@/lib/chat";
 import { ChildPairing } from "@/components/Family";
 import { MyCarers, PendingLinks } from "@/components/Links";
+import DefaultChatModeSetting from "@/components/DefaultChatMode";
 import { ACCOUNT_TYPES, displayName, formatId, isPatient, loginEmails, usernameOk, type AccountType } from "@/lib/roles";
 import { LEVELS, PROFILES } from "@/lib/content";
 
@@ -48,6 +49,7 @@ function SignUp({ initialType }: { initialType: AccountType | null }) {
   const [type, setType] = useState<AccountType | null>(initialType); const [age, setAge] = useState<string>("9-12");
   const [u, setU] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [contact, setContact] = useState(false); const [email, setEmail] = useState(""); const [phone, setPhone] = useState("");
   const [note, setNote] = useState(""); const [kids, setKids] = useState<Kid[]>([]); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ id: string; kids: { username: string; id: string }[]; research: boolean } | null>(null);
+  const [defaultChatMode, setDefaultChatMode] = useState<DefaultChatMode>("type");
   const [researchAck, setResearchAck] = useState({ age: false, approved: false });
   const patientType: AccountType = age === "adult" ? "adult" : "child";
   const canConsentAtSignup = type === "child" && (age === "adult" || age === "13-15" || age === "16-18");
@@ -62,6 +64,8 @@ function SignUp({ initialType }: { initialType: AccountType | null }) {
     if (error) { setBusy(false); setErr(error.message.replace(/^.*?:\s/, "")); return; }
     const { data: authData, error: e2 } = await sb.auth.signInWithPassword({ email: (data as { email: string }).email, password: pw });
     if (e2) { setBusy(false); setErr(`Account created, but signing in failed: ${e2.message}`); return; }
+    const { error: modeError } = await sb.from("profiles").update({ default_chat_mode: defaultChatMode, updated_at: new Date().toISOString() }).eq("user_id", authData.user.id);
+    if (modeError) { setBusy(false); setErr(`Your account was created, but your chat preference could not be saved: ${modeError.message}. You can change it from your Account page.`); return; }
     if (researchAtSignup) {
       const at = new Date().toISOString();
       const { error: consentError } = await sb.from("profiles").upsert({ user_id: authData.user.id, research_consent: true, consent_at: at, consent_version: CONSENT_VERSION, updated_at: at }, { onConflict: "user_id" });
@@ -85,6 +89,12 @@ function SignUp({ initialType }: { initialType: AccountType | null }) {
     {type === "child" && <><label>How old are you?</label><div className="chips">{[...LEVELS, "adult"].map(a => <button type="button" key={a} className={"chip" + (age === a ? " on" : "")} aria-pressed={age === a} onClick={() => setAge(a)}>{a === "adult" ? "18 or older" : a} {a !== "adult" && <span className="muted">{PROFILES[a as keyof typeof PROFILES]}</span>}</button>)}</div>
       {age !== "adult" && <p className="muted">You can use the platform after creating your account. Connecting a parent or guardian adds family support; see Privacy and data for what connected adults can see.</p>}</>}
     {type && <>
+    <div className="callout"><b id="signup-mode-label">How do you prefer to chat?</b><p className="muted">This will be your starting mode. Voice mode opens with a tap-to-talk button; you can switch anytime.</p>
+      <div className="chips" role="group" aria-labelledby="signup-mode-label">
+        <button type="button" className={"chip" + (defaultChatMode === "voice" ? " on" : "")} aria-pressed={defaultChatMode === "voice"} onClick={() => setDefaultChatMode("voice")}>Speak · Voice mode</button>
+        <button type="button" className={"chip" + (defaultChatMode === "type" ? " on" : "")} aria-pressed={defaultChatMode === "type"} onClick={() => setDefaultChatMode("type")}>Type · Chat mode</button>
+      </div>
+    </div>
       {type === "child" && <div className="callout"><b>Optional research participation</b><p>Opting in shares pseudonymized measurements, not chat text. Participation is optional and can be stopped later from your Account page. Read about <Link href="/privacy">privacy and research data</Link>.</p>
         {canConsentAtSignup ? <>
           <label className="ck"><input type="checkbox" checked={researchAck.age} onChange={e => setResearchAck({ ...researchAck, age: e.target.checked })} />I am 18 or older, or my parent or guardian has given permission and I agree to take part.</label>
@@ -162,6 +172,7 @@ function Account() {
 
     {configured && user && <>
       <IdCard />
+      {acct.loaded && <DefaultChatModeSetting userId={user.id} value={acct.row?.default_chat_mode ?? "type"} />}
       {acct.loaded && !acct.accountType && <ChooseType />}
       <PendingLinks />
       <div className="card"><h2>Signed in</h2>

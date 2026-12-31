@@ -9,7 +9,8 @@ import { useProfile } from "@/lib/store";
 import { modeFor, type AccountType, type Mode } from "@/lib/roles";
 
 export type { Mode };
-export interface AccountRow { account_type: AccountType; public_id: string | null; username: string | null; age_band: string | null; pseudonym: string | null; research_consent: boolean }
+export type DefaultChatMode = "voice" | "type";
+export interface AccountRow { account_type: AccountType; public_id: string | null; username: string | null; age_band: string | null; pseudonym: string | null; research_consent: boolean; default_chat_mode: DefaultChatMode }
 export interface RoleRequest { role: "physician" | "researcher"; status: "pending" | "approved" | "rejected"; created_at: string }
 const cache = new Map<string, Promise<{ row: AccountRow | null; req: RoleRequest | null }>>();
 const EV = "onc:account";
@@ -18,7 +19,7 @@ export function refreshAccount() { cache.clear(); dispatchEvent(new Event(EV)); 
 async function fetchRow(uid: string) {
   const sb = supabase(); if (!sb) return { row: null, req: null };
   const [p, r] = await Promise.all([
-    sb.from("profiles").select("account_type,public_id,username,age_band,pseudonym,research_consent").eq("user_id", uid).maybeSingle(),
+    sb.from("profiles").select("account_type,public_id,username,age_band,pseudonym,research_consent,default_chat_mode").eq("user_id", uid).maybeSingle(),
     sb.from("role_requests").select("role,status,created_at").eq("user_id", uid).maybeSingle(),
   ]);
   return { row: (p.data as AccountRow) ?? null, req: (r.data as RoleRequest) ?? null };

@@ -68,13 +68,25 @@ export default function Chat() {
   const [profile, setProfile, pready] = useProfile();
   const acct = useAccount(); const researchAccess = useResearchAccess();
   const aud = audienceFor(acct.mode, profile.age); const informational = aud === "parent" || aud === "physician"; const patient = !informational; const young = aud === "3-5" || aud === "6-8";
-  const [voiceMode, setVoiceMode] = useLocal<boolean>("onc.voicemode", false); const [files, setFiles] = useState<Attachment[]>([]); const fileRef = useRef<HTMLInputElement>(null);
+  const [voiceMode, setVoiceMode, voiceModeReady] = useLocal<boolean>("onc.voicemode", false); const [files, setFiles] = useState<Attachment[]>([]); const fileRef = useRef<HTMLInputElement>(null);
   const [finish, setFinish] = useState(false); const [finishFromVoice, setFinishFromVoice] = useState(false); const [care, setCare] = useState<CareContext[]>([]);
   const { active, activeId, convos, ready, addMsg, patchMsg, removeMsg, newChat } = useChat();
   const msgs = active?.msgs ?? [];
   const guestPrompts = acct.signedIn ? 0 : countGuestPrompts(convos);
   const guestLocked = !acct.signedIn && guestPromptLimitReached(guestPrompts);
   const [, setLog] = useLog(); const [marks, setMarks] = useBookmarks(); const [memory, setMemory] = useMemory(); const [, setViewed] = useViewed(); const [, setChecks] = useChecks(); const sync = useSync();
+  const defaultModeApplied = useRef(false);
+  useEffect(() => {
+    if (!sync.ready || !pready || !voiceModeReady || (acct.signedIn && !acct.loaded) || defaultModeApplied.current) return;
+    const params = new URLSearchParams(location.search); const requested = params.get("mode");
+    if (requested === "voice" || requested === "type") {
+      setVoiceMode(requested === "voice");
+      params.delete("mode");
+      const query = params.toString();
+      history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+    } else if (acct.signedIn) setVoiceMode(acct.row?.default_chat_mode === "voice");
+    defaultModeApplied.current = true;
+  }, [sync.ready, pready, voiceModeReady, acct.signedIn, acct.loaded, acct.row?.default_chat_mode, setVoiceMode]);
   /** Saves structured events to the account when signed in (spec 21.2). Local storage is always written first. */
   const voice = useReadAloud();
   const [checkins, setCheckins] = useCheckins(); const [retention, setRetention] = useRetention(); const [skips, setSkips] = useLocal<string[]>("onc.ciskip", []);

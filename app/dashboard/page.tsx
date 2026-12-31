@@ -14,6 +14,7 @@ import { useAccount } from "@/lib/account";
 import { PendingLinks } from "@/components/Links";
 import { CareTeamCard } from "@/components/CareTeam";
 import { formatId } from "@/lib/roles";
+import DefaultChatMode from "@/components/DefaultChatMode";
 
 export default function Dashboard() {
   const router = useRouter(); const { convos, select, ready } = useChat();
@@ -31,8 +32,9 @@ export default function Dashboard() {
   if (young) return (<>
     <div className="eyebrow">Your space</div><h1 className="younghi">What would you like to do?</h1>
     <p className="kid-prompt">Choose one way to ask, or explore a topic.</p>
-    <div className="bigtiles"><Link href="/chat" className="bt t1" onClick={() => { try { localStorage.setItem("onc.voicemode", "true"); } catch {} }}><Mic size={32} /><span>Ask by talking</span></Link>
-      <Link href="/chat" className="bt t2" onClick={() => { try { localStorage.setItem("onc.voicemode", "false"); } catch {} }}><MessageCircle size={32} /><span>Ask by typing</span></Link></div>
+    {acct.signedIn && acct.user && acct.row && <DefaultChatMode userId={acct.user.id} value={acct.row.default_chat_mode} />}
+    <div className="bigtiles"><Link href="/chat?mode=voice" className="bt t1"><Mic size={32} /><span>Ask by talking</span></Link>
+      <Link href="/chat?mode=type" className="bt t2"><MessageCircle size={32} /><span>Ask by typing</span></Link></div>
     <nav className="kidlearn" aria-label="Explore topics"><Link href="/anatomy"><Bone size={18} />My body</Link><Link href="/words"><BookOpen size={18} />Big words</Link></nav>
     <PendingLinks /><CareTeamCard young />
     {x.accuracy.n > 0 && <p className="kid-progress" role="status">You got {x.accuracy.k} quick {x.accuracy.k === 1 ? "question" : "questions"} right.</p>}</>);
@@ -42,6 +44,7 @@ export default function Dashboard() {
   const next = TOPICS.filter(t => !viewed.includes(t.id) && !plan.includes(t.id)).slice(0, 3);
   return (<>
     <div className="eyebrow">Dashboard{acct.publicId ? ` · ID ${formatId(acct.publicId)}` : ""}</div><h1>{hello}.</h1>
+    {acct.signedIn && acct.user && acct.row && <DefaultChatMode userId={acct.user.id} value={acct.row.default_chat_mode} />}
     {!profile.updatedAt && <p className="muted">Set up your profile to personalize explanations. <Link href="/setup">Set up profile</Link></p>}
     <div className="card patient-home-actions"><h2>What would you like to do?</h2><div className="row">
       <Link href="/chat" className="btn"><MessageCircle size={16} />Ask a question</Link>
