@@ -61,7 +61,7 @@ const ACK: Record<string, string> = {
   embarrassment: "That's a really good question, and lots of kids wonder the same thing.", uncertainty: "Not knowing what will happen can be hard. Here is what usually happens.", RESPECT_BOUNDARY: "Okay, we don't have to talk about that.",
 };
 
-export interface RespondOpts { conv?: string | null; ts?: string; previousChecks?: Record<string, number>; }
+export interface RespondOpts { conv?: string | null; ts?: string; previousChecks?: Record<string, number>; suppressTeachback?: boolean; }
 export function respond(question: string, p: Profile, lastTopic: string | null, memIn: Memory = DEFAULT_MEMORY, opts: RespondOpts = {}): Reply {
   const trace: TraceStep[] = []; const add = (name: string, component: string, call: string, result: string, status: TraceStep["status"] = "ok") => trace.push({ n: trace.length + 1, name, component, call, result, status });
   const base = { used: [] as string[], changed: [] as string[], adaptations: [] as string[], safety: null as string | null, source: null as string | null, topicId: null as string | null };
@@ -148,7 +148,7 @@ export function respond(question: string, p: Profile, lastTopic: string | null, 
 
   // Comprehension and Learning Engine: offer a teach-back question when the setting calls for it
   const quiz = QUIZ[topic.id] ?? []; const demonstrated = memory.records.some(r => r.key === `edu:demonstrated:${topic!.id}` && r.status === "active");
-  const want = cfg.teachback_frequency >= 1;   // a quick check after every explanation; answering one moves to the next question in the bank
+  const want = !opts.suppressTeachback && cfg.teachback_frequency >= 1;   // a quick check after every explanation; answering one moves to the next question in the bank
   const idx = quiz.length ? (memory.asked?.[topic.id] ?? 0) % quiz.length : -1;
   const teachback = want && idx >= 0 && !strategy?.id.startsWith("SADNESS") ? { topic: topic.id, q: quiz[idx], index: idx } : null;
   add("COMPREHENSION_CHECK", "Comprehension and Learning Engine", `teach_back?(frequency=${label("teachback_frequency", cfg.teachback_frequency)}, demonstrated=${demonstrated})`, teachback ? `offer: “${teachback.q.q}”` : "not offered", teachback ? "adapted" : "ok");

@@ -69,7 +69,7 @@ export default function Chat() {
   const acct = useAccount(); const researchAccess = useResearchAccess();
   const aud = audienceFor(acct.mode, profile.age); const informational = aud === "parent" || aud === "physician"; const patient = !informational; const young = aud === "3-5" || aud === "6-8";
   const [voiceMode, setVoiceMode] = useLocal<boolean>("onc.voicemode", false); const [files, setFiles] = useState<Attachment[]>([]); const fileRef = useRef<HTMLInputElement>(null);
-  const [finish, setFinish] = useState(false); const [care, setCare] = useState<CareContext[]>([]);
+  const [finish, setFinish] = useState(false); const [finishFromVoice, setFinishFromVoice] = useState(false); const [care, setCare] = useState<CareContext[]>([]);
   const { active, activeId, convos, ready, addMsg, patchMsg, removeMsg, newChat } = useChat();
   const msgs = active?.msgs ?? [];
   const guestPrompts = acct.signedIn ? 0 : countGuestPrompts(convos);
@@ -99,7 +99,7 @@ export default function Chat() {
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
   // Context the patient's physician or parent added to their profile goes with each question (the patient can read it, not edit it).
   useEffect(() => { const sb = supabase(); if (!sb || !sync.user || !patient) { setCare([]); return; } sb.from("patient_context").select("kind,diagnosis,body,culture").eq("patient_id", sync.user.id).then(({ data }) => setCare((data ?? []) as CareContext[])); }, [sync.user, patient]);
-  useEffect(() => { setFinish(false); }, [activeId]);
+  useEffect(() => { setFinish(false); setFinishFromVoice(false); }, [activeId]);
   // Voice mode has no typing animation to signal "answer finished", so release the answer as soon as it is saved;
   // otherwise the page would stay busy and voice mode would wait forever instead of speaking.
   useEffect(() => { if (voiceMode && live?.committed) setLive(null); }, [voiceMode, live?.committed]);
@@ -224,16 +224,16 @@ export default function Chat() {
   const answersSoFar = msgs.filter(m => m.role === "bot" && m.reply);
   const convId = active?.id ?? null;
   const needPre = patient && !pendingPre && !skips.includes(`pre:${convId ?? "new"}`) && !checkins.some(c => c.phase === "pre" && (c.conv === convId || (c.conv == null && c.id === pendingPre)));
-  const turnFor = (m: Msg) => { if (!patient) return 0; const n = answersSoFar.findIndex(x => x.id === m.id) + 1; return m.id === lastBot?.id && askAfter(n) && !skips.includes(`turn:${m.id}`) && !checkins.some(c => c.msgId === m.id) ? n : 0; };
+  const turnFor = (m: Msg) => { if (!patient || finishFromVoice) return 0; const n = answersSoFar.findIndex(x => x.id === m.id) + 1; return m.id === lastBot?.id && askAfter(n) && !skips.includes(`turn:${m.id}`) && !checkins.some(c => c.msgId === m.id) ? n : 0; };
   const due = !patient ? undefined : retention.find(r => isDue(r, convId, answersSoFar.length) && !skips.includes(`ret:${r.id}`) && QUIZ[r.topic]);
 
   const convRetention = retention.filter(r => r.conv === convId && r.correct == null && QUIZ[r.topic] && !skips.includes(`ret:${r.id}`)).slice(0, 3);
   const postSkipped = skips.includes(`post:${convId}`);
   const finishEl = (<div className="finish" role="region" aria-label="Finishing up"><h3>{young ? "Great job today!" : aud === "adult" ? "Wrapping up" : "Before you go"}</h3>
-    {!checkins.some(c => c.phase === "post" && c.conv === convId) && !postSkipped && <CheckInCard phase="post" measures={MEASURES.map(d => d.id)} who={who} conv={convId} msgId={null} onDone={saveCheckin} onSkip={() => skip(`post:${convId}`)} />}
-    {convRetention.length > 0 && <><p className="muted">{young ? "Can you remember these?" : "One last check on what you learned earlier:"}</p>{convRetention.map(r => <RetentionCard key={r.id} q={r.q} options={r.options} onAnswer={c => answerRetention(r.id, c)} onSkip={() => skip(`ret:${r.id}`)} />)}</>}
+    {!finishFromVoice && !checkins.some(c => c.phase === "post" && c.conv === convId) && !postSkipped && <CheckInCard phase="post" measures={MEASURES.map(d => d.id)} who={who} conv={convId} msgId={null} onDone={saveCheckin} onSkip={() => skip(`post:${convId}`)} />}
+    {!finishFromVoice && convRetention.length > 0 && <><p className="muted">{young ? "Can you remember these?" : "One last check on what you learned earlier:"}</p>{convRetention.map(r => <RetentionCard key={r.id} q={r.q} options={r.options} onAnswer={c => answerRetention(r.id, c)} onSkip={() => skip(`ret:${r.id}`)} />)}</>}
     {(checkins.some(c => c.phase === "post" && c.conv === convId) || postSkipped) && !convRetention.length && active && <FinishScores q={sessionQuant(active, checkins, retention)} young={young} />}
-    <div className="row"><button className="btn" onClick={() => { setFinish(false); newChat(); }}>Start a new conversation</button><button className="btn alt" onClick={() => setFinish(false)}>Keep asking</button></div></div>);
+    <div className="row"><button className="btn" onClick={() => { setFinish(false); setFinishFromVoice(false); newChat(); }}>Start a new conversation</button><button className="btn alt" onClick={() => { setFinish(false); setFinishFromVoice(false); }}>Keep asking</button></div></div>);
   const fin = finishLabel(aud); const postDone = checkins.some(c => c.phase === "post" && c.conv === convId);
   const startFinish = () => { setFinish(true); setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), 80); };
   const composerEl = guestLocked ? <div className="guest-limit" role="status">
@@ -272,8 +272,8 @@ export default function Chat() {
       {researchAccess && <button className={"hbtn" + (drawer ? " on" : "")} onClick={() => setDrawer(d => !d)} title="Research panel" aria-label="Research panel" aria-pressed={drawer}><PanelRight size={18} /></button>}</div>
     <LinkBadge />
     {health && !health.ok && <div className="offline" role="status"><i />Offline mode: answers come from the built-in approved-content engine and are less flexible{lang.code !== "en" ? ", English only" : ""}.<button onClick={checkHealth}>Re-check</button></div>}
-    {voiceMode ? <VoiceMode msgs={msgs} busy={busy} young={young} lang={lang} voice={voice} say={say} onAsk={t => send(t, null, null, true)} onCheck={onCheck} onExit={() => setVoiceMode(false)}
-        onFinish={patient ? () => { setVoiceMode(false); startFinish(); } : undefined} finishLabel={fin.button} />
+    {voiceMode ? <VoiceMode msgs={msgs} busy={busy} young={young} lang={lang} voice={voice} say={say} onAsk={t => send(t, null, null, true)} onExit={() => setVoiceMode(false)}
+        onFinish={patient ? () => { setFinishFromVoice(true); setVoiceMode(false); startFinish(); } : undefined} finishLabel={fin.button} />
     : items.length === 0 ? <div className="empty"><div className="col760">
       {!held && <div className="bigmark" />}<h1 className={held ? "small" : ""}>{young ? "Hi! What do you want to know?" : aud === "parent" ? "Ask about your child's care" : aud === "physician" ? "Find and summarize information" : "What would you like to understand?"}</h1>
       {!held && <p className="lede">{young ? (typing ? "Type your question below." : "Tap the button and ask me anything.") : aud === "physician" ? "Answers drawn from the approved content and verified sources, with citations." : aud === "parent" ? "Clear, sourced information for parents and caregivers." : "Explanations adapted to you, with a clear record of how."}</p>}
@@ -298,7 +298,7 @@ export default function Chat() {
               {patient && <AdaptLine events={m.reply.events ?? []} statusOf={statusOf} onUndo={id => undo(id, m.id)} />}
               {patient && <TeachBack reply={m.reply} done={m.check} onAnswer={c => onCheck(m as Msg, c)} />}
               {turnFor(m as Msg) > 0 && <CheckInCard phase="turn" measures={turnMeasures(turnFor(m as Msg) / 2)} who={who} conv={convId} msgId={m.id} onDone={saveCheckin} onSkip={() => skip(`turn:${m.id}`)} />}
-              {m.id === lastBot?.id && due && <RetentionCard q={due.q} options={due.options} onAnswer={c => answerRetention(due.id, c)} onSkip={() => skip(`ret:${due.id}`)} />}
+              {m.id === lastBot?.id && due && !finishFromVoice && <RetentionCard q={due.q} options={due.options} onAnswer={c => answerRetention(due.id, c)} onSkip={() => skip(`ret:${due.id}`)} />}
               <AnswerDiagram reply={m.reply} auto={patient && m.id === lastBot?.id} age={profile.age} role={profile.role} />
               {aud !== "physician" && <CareQuestions reply={m.reply} />}
               <Citations reply={m.reply} />

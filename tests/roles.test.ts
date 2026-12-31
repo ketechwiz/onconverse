@@ -79,8 +79,9 @@ describe("pipeline audiences with a model", () => {
     expect(mock.calls.at(-1)!.system).toMatch(/information-retrieval assistant for physicians/); expect(r.teachback).toBeNull(); expect(r.events ?? []).toHaveLength(0);
   });
   it("care context and voice mode reach the prompt", async () => {
-    await run({ profile: { ...DEFAULT_PROFILE }, lastTopic: null, question: "what is an mri", careContext: [{ kind: "physician", body: "MRI of the knee on Friday", diagnosis: "osteosarcoma" }], voice: true });
-    const sys = mock.calls.at(-1)!.system; expect(sys).toMatch(/MRI of the knee on Friday/); expect(sys).toMatch(/VOICE MODE/);
+    const r = await run({ profile: { ...DEFAULT_PROFILE }, lastTopic: null, question: "what is an mri", careContext: [{ kind: "physician", body: "MRI of the knee on Friday", diagnosis: "osteosarcoma" }], voice: true });
+    const sys = mock.calls.at(-1)!.system; expect(sys).toMatch(/MRI of the knee on Friday/); expect(sys).toMatch(/VOICE MODE/); expect(sys).toMatch(/Do not include a quiz, check, survey, or QUESTIONS line/);
+    expect(r.teachback).toBeNull(); expect(r.trace.find(t => t.name === "COMPREHENSION_CHECK")?.result).toBe("not offered");
   });
 });
 
