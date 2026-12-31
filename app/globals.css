@@ -851,6 +851,15 @@ html[data-young] .composer .fine,html[data-young] .empty .hint{font-size:.6875re
 .aiout .lead{font-size:var(--t3);line-height:1.55}.aiout h3{margin-top:18px}.aicols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px}
 .ptstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:6px 0 20px}.ptstats>div{background:var(--card,var(--bg2));border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .ptstats span{font-size:var(--t1);color:var(--muted);display:flex;align-items:center;gap:4px}.ptstats b{font-size:var(--t4);line-height:1.2}.ptstats b.small{font-size:var(--t2);overflow-wrap:anywhere}
+.patient-home-actions .row{margin-top:0}
+.patient-progress{margin-bottom:20px;padding:16px;background:var(--card);border-color:var(--line)}
+.patient-progress .qgrid{margin-top:12px}
+.patient-checkin-note{margin:-12px 0 16px}
+.recent-activity-item{padding:12px 0;border-top:1px solid var(--line)}
+.recent-activity-item:first-child{border-top:0;padding-top:0}
+.recent-activity-meta{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:var(--t2)}
+.recent-activity-meta time{flex:none}
+.recent-activity-item p{margin:6px 0 0;white-space:pre-wrap}
 .heldpre .umsg>div{max-width:min(520px,85%)}
 /* account card: ID, role and what this account is for */
 .acctcard{display:flex;flex-direction:column;gap:16px;border-top:4px solid var(--c-mint)}

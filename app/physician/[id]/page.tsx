@@ -27,6 +27,9 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
     const { data: l } = await sb.from("family_links").select("parent_id").eq("child_id", id); const ids = ((l ?? []) as { parent_id: string }[]).map(x => x.parent_id);
     const { data: ps } = ids.length ? await sb.from("profiles").select("username,public_id").in("user_id", ids) : { data: [] }; setFamily((ps ?? []) as typeof family); })(); }, [id, acct.physician]);
   const s = useMemo(() => (p ? summarize(p) : null), [p]); const f = useMemo(() => (p && s ? flags(p, s) : []), [p, s]);
+  const latestCheckin = s ? [...s.checkins].sort((a, b) => b.ts.localeCompare(a.ts))[0] : undefined;
+  const recentQuestions = p ? [...p.msgs].filter(m => m.role === "user").sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3) : [];
+  const conversations = useMemo(() => new Map((p?.convs ?? []).map(c => [c.id, c])), [p]);
   if (!acct.loaded) return null;
   if (!acct.physician) return <p>Approved physician accounts only. <Link href="/account">Account</Link></p>;
   if (p === undefined) return <p className="muted">Loading…</p>;
@@ -39,7 +42,19 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
       <div><span>Questions asked</span><b>{s.questionsAsked}</b></div>
       <div><span>Waiting for you</span><b>{p.questions.filter(q => !q.answer).length}</b></div>
       <div><span>Readings read</span><b>{p.assignments.filter(a => a.status === "read").length}/{p.assignments.length}</b></div>
+      <div><span>Latest worry check-in</span><b>{s.latest("worry") == null ? "–" : `${s.latest("worry")}/100`}</b></div>
+      <div><span>Latest confusion check-in</span><b>{s.latest("confusion") == null ? "–" : `${s.latest("confusion")}/100`}</b></div>
       <div><span><Users size={12} /> Family</span><b className="small">{p.type === "adult" ? "Adult patient" : family.length ? family.map(x => `${x.username ?? "parent"} (${formatId(x.public_id)})`).join(", ") : "No parent connected"}</b></div>
+    </div>
+    <p className="muted patient-checkin-note">Self-reported check-ins, not clinical measures. Most recent: {latestCheckin ? new Date(latestCheckin.ts).toLocaleString() : "none recorded"}.</p>
+    <div className="card"><h2>Recent patient messages</h2>
+      {recentQuestions.length ? <div className="recent-activity">{recentQuestions.map(m => {
+        const conversation = conversations.get(m.conversation_id ?? "");
+        return <article className="recent-activity-item" key={m.id}>
+          <div className="recent-activity-meta"><b>{conversation?.title || "Conversation"}</b><time dateTime={m.created_at}>{new Date(m.created_at).toLocaleString()}</time></div>
+          <p>{m.content}</p>
+        </article>;
+      })}</div> : <p className="muted">No questions yet.</p>}
     </div>
     {f.length > 0 && <div className="card"><h2>Signals</h2><ul className="plain flags big">{f.map(x => <li key={x.text} className={x.level}>{x.level === "high" && <AlertTriangle size={14} />}{x.text}</li>)}</ul><p className="muted">Simple rules over the patient&apos;s check-ins and activity, not a clinical assessment.</p></div>}
     <Progress s={s} />
